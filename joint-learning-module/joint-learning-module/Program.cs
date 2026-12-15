@@ -1,3 +1,5 @@
+using Scalar.AspNetCore;
+
 namespace Review.Api;
 
 public static class Program
@@ -12,17 +14,26 @@ public static class Program
             ApplicationName = typeof(Program).Assembly.GetName().Name
         });
 
-        builder.Services.AddControllers();
-        builder.Services.AddOpenApi();
+        builder.Services.AddControllers()
+            .ConfigureApiBehaviorOptions(options =>
+            {
+                options.SuppressMapClientErrors = true;
+                options.InvalidModelStateResponseFactory = ApiErrors.Validation;
+            });
+        builder.Services.AddOpenApi(options => options.AddDocumentTransformer(ApiDocumentation.ConfigureAsync));
         return builder;
     }
 
     public static WebApplication Build(WebApplicationBuilder builder)
     {
         var app = builder.Build();
-        if (app.Environment.IsDevelopment())
+        app.UseExceptionHandler(handler => handler.Run(ApiErrors.HandleAsync));
+        app.UseStatusCodePages(context => ApiErrors.WriteStatusAsync(context.HttpContext));
+
+        if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
         {
             app.MapOpenApi();
+            app.MapScalarApiReference(options => options.DisableDefaultFonts());
         }
 
         app.UseHttpsRedirection();
