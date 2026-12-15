@@ -10,6 +10,8 @@
 *.user
 *.userosscache
 *.sln.docstates
+secrets.json
+*.key
 *.env
 .env
 .env.*

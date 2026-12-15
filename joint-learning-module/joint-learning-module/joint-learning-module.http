@@ -1,6 +1,4 @@
-@joint_learning_module_HostAddress = http://localhost:5042
+@host = http://localhost:5042
 
-GET {{joint_learning_module_HostAddress}}/weatherforecast/
+GET {{host}}/openapi/v1.json
 Accept: application/json
-
-###
