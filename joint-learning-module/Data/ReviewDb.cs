@@ -1,0 +1,42 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Models;
+
+namespace Data;
+
+public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<CourseMembership> CourseMemberships => Set<CourseMembership>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<User>().HasIndex(x => x.Subject).IsUnique();
+
+        var courses = model.Entity<Course>();
+        courses.Property(x => x.WorkingDays).HasColumnType("jsonb");
+        courses.Property(x => x.Holidays).HasColumnType("jsonb");
+        courses.Property(x => x.Version).IsConcurrencyToken();
+
+        var memberships = model.Entity<CourseMembership>();
+        memberships.Property(x => x.Role).HasConversion<string>();
+        memberships.Property(x => x.Status).HasConversion<string>();
+        memberships.HasIndex(x => new { x.CourseId, x.UserId }).IsUnique().HasFilter("revoked_at IS NULL");
+        model.Entity<TeamMembership>().HasIndex(x => new { x.TeamId, x.UserId })
+            .IsUnique().HasFilter("left_at IS NULL");
+        model.Entity<Assignment>().HasIndex(x => new { x.CourseId, x.DisplayNumber }).IsUnique();
+
+        foreach (var entity in model.Model.GetEntityTypes())
+        {
+            entity.SetTableName(JsonNamingPolicy.SnakeCaseLower.ConvertName(entity.GetTableName()!));
+            foreach (var property in entity.GetProperties())
+                property.SetColumnName(JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name));
+            foreach (var key in entity.GetForeignKeys())
+                key.DeleteBehavior = DeleteBehavior.Restrict;
+        }
+    }
+}

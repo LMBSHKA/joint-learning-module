@@ -1,10 +1,22 @@
+using Data;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 namespace Review.Api;
 
 public static class Program
 {
-    public static void Main(string[] args) => Build(CreateBuilder(args)).Run();
+    public static async Task Main(string[] args)
+    {
+        var builder = CreateBuilder(args);
+        await using var app = Build(builder);
+        if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("SeedDemo"))
+        {
+            await using var scope = app.Services.CreateAsyncScope();
+            await DemoData.SeedAsync(scope.ServiceProvider.GetRequiredService<ReviewDb>());
+        }
+        await app.RunAsync();
+    }
 
     public static WebApplicationBuilder CreateBuilder(string[] args)
     {
@@ -14,6 +26,8 @@ public static class Program
             ApplicationName = typeof(Program).Assembly.GetName().Name
         });
 
+        builder.Services.AddDbContext<ReviewDb>(options =>
+            options.UseNpgsql(builder.Configuration.GetConnectionString("Review")));
         builder.Services.AddControllers()
             .ConfigureApiBehaviorOptions(options =>
             {
