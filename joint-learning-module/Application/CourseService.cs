@@ -1,3 +1,4 @@
+using Application.Cycles;
 using Data;
 using Microsoft.EntityFrameworkCore;
 using Models;
@@ -33,8 +34,11 @@ public sealed class CourseService(ReviewDb db, CourseAccessService access)
 
         var visible = await teams.OrderBy(t => t.Name).ThenBy(t => t.Id)
             .Select(t => new TeamInfo(t.Id, t.Name)).ToArrayAsync(ct);
+        var cycle = await db.ReviewCycles.AsNoTracking().SingleOrDefaultAsync(
+            c => c.AssignmentId == assignmentId && teacher, ct);
+        AllowedAction[] actions = cycle != null ? [AllowedAction.OpenCycle] :
+            teacher && member.Course.ClosedAt == null ? [AllowedAction.CreateCycle] : [];
         return new AssignmentCard(assignment.ToRef(), member.Course.ToInfo(), assignment.Format,
-            assignment.ExpectedResult, visible, null,
-            teacher && member.Course.ClosedAt == null ? [AllowedAction.CreateCycle] : []);
+            assignment.ExpectedResult, visible, cycle?.ToRef(), actions);
     }
 }

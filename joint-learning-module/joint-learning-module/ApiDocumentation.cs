@@ -37,6 +37,10 @@ internal static class ApiDocumentation
             AddError(operation, document, "401", "SESSION_EXPIRED", "Войдите в систему ещё раз.");
             AddError(operation, document, "403", "FORBIDDEN", "Действие недоступно.");
             AddError(operation, document, "404", "NOT_FOUND", "Объект не найден.");
+            if (operation.OperationId == "createCycle")
+                AddError(operation, document, "409", "CYCLE_EXISTS", "Для задания уже создан цикл.");
+            if (operation.OperationId == "updateSettings")
+                AddError(operation, document, "409", "VERSION_CONFLICT", "Обновите данные цикла.");
             AddError(operation, document, "500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
         }
     }

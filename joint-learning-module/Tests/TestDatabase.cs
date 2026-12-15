@@ -9,12 +9,13 @@ internal sealed class TestDatabase : IAsyncDisposable
 {
     private readonly string name = $"review_test_{Guid.NewGuid():N}";
     private readonly string? admin = Environment.GetEnvironmentVariable("REVIEW_TEST_POSTGRES");
-    private readonly SqliteConnection sqlite = new("Data Source=:memory:");
+    private readonly SqliteConnection sqlite = new(
+        $"Data Source={Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False");
 
     public void Configure(DbContextOptionsBuilder options)
     {
         if (string.IsNullOrEmpty(admin))
-            options.UseSqlite(sqlite);
+            options.UseSqlite(sqlite.ConnectionString);
         else
             options.UseNpgsql(new NpgsqlConnectionStringBuilder(admin) { Database = name, Pooling = false }.ToString());
     }

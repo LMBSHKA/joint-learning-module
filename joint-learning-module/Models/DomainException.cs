@@ -5,6 +5,14 @@ public sealed class DomainException(string code, string message) : Exception(mes
     public string Code { get; } = code;
     public Dictionary<string, string[]>? Errors { get; init; }
 
+    public Guid? ExistingCycleId { get; init; }
+
+    public static DomainException CycleExists(Guid id) =>
+        new("CYCLE_EXISTS", "Для задания уже создан цикл.") { ExistingCycleId = id };
+
+    public static DomainException Blocked() =>
+        new("TRANSITION_BLOCKED", "Действие недоступно на текущем этапе.");
+
     public int? CurrentVersion { get; init; }
 
     public static DomainException Conflict(int version) =>

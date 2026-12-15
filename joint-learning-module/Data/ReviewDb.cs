@@ -15,6 +15,9 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
 
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
+    public DbSet<ReviewCycle> ReviewCycles => Set<ReviewCycle>();
+    public DbSet<ReviewCriterion> ReviewCriteria => Set<ReviewCriterion>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>().HasIndex(x => x.Subject).IsUnique();
@@ -37,6 +40,20 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         audit.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId);
         audit.Property(x => x.Changes).HasColumnType("jsonb");
         audit.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
+
+        var cycles = model.Entity<ReviewCycle>();
+        cycles.HasIndex(x => x.AssignmentId).IsUnique();
+        cycles.HasOne(x => x.Assignment).WithMany().HasForeignKey(x => new { x.AssignmentId, x.CourseId })
+            .HasPrincipalKey(x => new { x.Id, x.CourseId });
+        cycles.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+        cycles.HasMany(x => x.Criteria).WithOne().HasForeignKey(x => x.CycleId);
+        cycles.Property(x => x.State).HasConversion<string>();
+        cycles.Property(x => x.Version).IsConcurrencyToken();
+
+        var criteria = model.Entity<ReviewCriterion>();
+        criteria.HasIndex(x => new { x.CycleId, x.Position }).IsUnique();
+        criteria.Property(x => x.Title).HasMaxLength(200);
+        criteria.ToTable(t => t.HasCheckConstraint("ck_criterion_position", "position BETWEEN 1 AND 5"));
 
         foreach (var entity in model.Model.GetEntityTypes())
         {

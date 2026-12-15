@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Application;
+using Application.Cycles;
 using Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
@@ -41,9 +42,16 @@ public static class Program
         builder.Services.AddScoped<CourseAccessService>();
         builder.Services.AddScoped<CourseService>();
         builder.Services.AddScoped<AuditTrail>();
+        builder.Services.AddScoped<DraftService>();
         builder.Services.AddControllers()
-            .AddJsonOptions(options => options.JsonSerializerOptions.Converters
-                .Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)))
+            .AddJsonOptions(options =>
+            {
+                var json = options.JsonSerializerOptions;
+                json.RespectRequiredConstructorParameters = true;
+                json.RespectNullableAnnotations = true;
+                json.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+                json.Converters.Add(new OffsetTimeConverter());
+            })
             .ConfigureApiBehaviorOptions(options =>
             {
                 options.SuppressMapClientErrors = true;
