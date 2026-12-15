@@ -40,6 +40,7 @@ public static class Program
             provider.GetRequiredService<IHttpContextAccessor>().HttpContext!.User.Identity!.Name!));
         builder.Services.AddScoped<CourseAccessService>();
         builder.Services.AddScoped<CourseService>();
+        builder.Services.AddScoped<AuditTrail>();
         builder.Services.AddControllers()
             .AddJsonOptions(options => options.JsonSerializerOptions.Converters
                 .Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)))

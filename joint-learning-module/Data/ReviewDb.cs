@@ -13,6 +13,8 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
 
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>().HasIndex(x => x.Subject).IsUnique();
@@ -29,6 +31,12 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         model.Entity<TeamMembership>().HasIndex(x => new { x.TeamId, x.UserId })
             .IsUnique().HasFilter("left_at IS NULL");
         model.Entity<Assignment>().HasIndex(x => new { x.CourseId, x.DisplayNumber }).IsUnique();
+
+        var audit = model.Entity<AuditEntry>();
+        audit.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+        audit.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId);
+        audit.Property(x => x.Changes).HasColumnType("jsonb");
+        audit.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
 
         foreach (var entity in model.Model.GetEntityTypes())
         {

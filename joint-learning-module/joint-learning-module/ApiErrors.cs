@@ -10,6 +10,9 @@ internal sealed record ApiError(string Code, string Message, string TraceId)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, string[]>? Errors { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CurrentVersion { get; init; }
 }
 
 internal static class ApiErrors
@@ -68,5 +71,5 @@ internal static class ApiErrors
     }
 
     private static ApiError From(HttpContext context, DomainException error) =>
-        new(error.Code, error.Message, context.TraceIdentifier) { Errors = error.Errors };
+        new(error.Code, error.Message, context.TraceIdentifier) { Errors = error.Errors, CurrentVersion = error.CurrentVersion };
 }

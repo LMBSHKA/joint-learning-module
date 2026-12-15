@@ -1,6 +1,6 @@
 namespace Models;
 
-public class Course
+public class Course : IVersioned
 {
     public Guid Id { get; set; }
     public required string Title { get; set; }

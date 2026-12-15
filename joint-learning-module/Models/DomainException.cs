@@ -5,6 +5,11 @@ public sealed class DomainException(string code, string message) : Exception(mes
     public string Code { get; } = code;
     public Dictionary<string, string[]>? Errors { get; init; }
 
+    public int? CurrentVersion { get; init; }
+
+    public static DomainException Conflict(int version) =>
+        new("VERSION_CONFLICT", "Объект изменился. Обновите данные.") { CurrentVersion = version };
+
     public static DomainException NotFound() => new("NOT_FOUND", "Объект не найден.");
     public static DomainException Forbidden() => new("FORBIDDEN", "Действие недоступно.");
     public static DomainException SessionExpired() => new("SESSION_EXPIRED", "Войдите в систему ещё раз.");
