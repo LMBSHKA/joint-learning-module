@@ -1,4 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Application;
 using Data;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -28,7 +32,17 @@ public static class Program
 
         builder.Services.AddDbContext<ReviewDb>(options =>
             options.UseNpgsql(builder.Configuration.GetConnectionString("Review")));
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddAuthentication("Bearer")
+            .AddScheme<AuthenticationSchemeOptions, SessionHandler>("Bearer", _ => { });
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped(provider => new LocalSession(
+            provider.GetRequiredService<IHttpContextAccessor>().HttpContext!.User.Identity!.Name!));
+        builder.Services.AddScoped<CourseAccessService>();
+        builder.Services.AddScoped<CourseService>();
         builder.Services.AddControllers()
+            .AddJsonOptions(options => options.JsonSerializerOptions.Converters
+                .Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)))
             .ConfigureApiBehaviorOptions(options =>
             {
                 options.SuppressMapClientErrors = true;
@@ -51,6 +65,7 @@ public static class Program
         }
 
         app.UseHttpsRedirection();
+        app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();
         return app;

@@ -39,6 +39,9 @@ internal static class ApiErrors
             context.Response.StatusCode = error.Code switch
             {
                 "VALIDATION_ERROR" => 400,
+                "SESSION_EXPIRED" => 401,
+                "FORBIDDEN" => 403,
+                "NOT_FOUND" => 404,
                 _ => 409
             };
             return context.Response.WriteAsJsonAsync(From(context, error));

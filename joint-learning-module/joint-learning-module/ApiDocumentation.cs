@@ -19,5 +19,42 @@ internal static class ApiDocumentation
             ["errors"] = new JsonObject { ["title"] = new JsonArray("Укажите название.") }
         }];
         document.AddComponent("ApiError", schema);
+        document.AddComponent("LocalSession", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            Description = "Вставьте токен действующей локальной сессии из инструкции запуска без префикса Bearer."
+        });
+        document.Security = [new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("LocalSession", document)] = []
+        }];
+
+        foreach (var path in document.Paths.Values)
+        foreach (var operation in path.Operations!.Values)
+        {
+            AddError(operation, document, "400", "VALIDATION_ERROR", "Проверьте значения полей.");
+            AddError(operation, document, "401", "SESSION_EXPIRED", "Войдите в систему ещё раз.");
+            AddError(operation, document, "403", "FORBIDDEN", "Действие недоступно.");
+            AddError(operation, document, "404", "NOT_FOUND", "Объект не найден.");
+            AddError(operation, document, "500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
+        }
+    }
+
+    private static void AddError(OpenApiOperation operation, OpenApiDocument document, string status,
+        string code, string message)
+    {
+        operation.Responses![status] = new OpenApiResponse
+        {
+            Description = message,
+            Content = new Dictionary<string, OpenApiMediaType>
+            {
+                ["application/json"] = new OpenApiMediaType
+                {
+                    Schema = new OpenApiSchemaReference("ApiError", document),
+                    Example = new JsonObject { ["code"] = code, ["message"] = message, ["traceId"] = "0HNC:0001" }
+                }
+            }
+        };
     }
 }

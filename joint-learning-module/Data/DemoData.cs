@@ -40,7 +40,7 @@ public static class DemoData
 
         void AddMember(string subject, string name, Team? team = null, string? responsibility = null)
         {
-            var user = new User { Subject = subject, DisplayName = name, CreatedAt = now };
+            var user = new User { Subject = $"demo:{subject}", DisplayName = name, CreatedAt = now };
             db.CourseMemberships.Add(new CourseMembership
             {
                 User = user,
