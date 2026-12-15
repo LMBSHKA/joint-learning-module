@@ -45,24 +45,35 @@ public static class Program
         builder.Services.AddScoped<DraftService>();
         builder.Services.AddScoped<TeamDirectory>();
         builder.Services.AddScoped<CycleViews>();
+        builder.Services.AddScoped<CycleQueries>();
         builder.Services.AddScoped<AssignmentService>();
         builder.Services.AddScoped<TransitionService>();
-        builder.Services.AddControllers()
+        builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
+        builder.Services.AddControllers(options => options.Filters.Add(new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json")))
             .AddJsonOptions(options =>
             {
-                var json = options.JsonSerializerOptions;
-                json.RespectRequiredConstructorParameters = true;
-                json.RespectNullableAnnotations = true;
-                json.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
-                json.Converters.Add(new OffsetTimeConverter());
+                ConfigureJson(options.JsonSerializerOptions);
+                options.JsonSerializerOptions.Converters.Add(new OffsetTimeConverter());
             })
             .ConfigureApiBehaviorOptions(options =>
             {
                 options.SuppressMapClientErrors = true;
                 options.InvalidModelStateResponseFactory = ApiErrors.Validation;
             });
-        builder.Services.AddOpenApi(options => options.AddDocumentTransformer(ApiDocumentation.ConfigureAsync));
+        builder.Services.AddOpenApi(options =>
+        {
+            options.AddSchemaTransformer(ApiDocumentation.DescribeSchemaAsync);
+            options.AddDocumentTransformer(ApiDocumentation.ConfigureAsync);
+        });
         return builder;
+    }
+
+    private static void ConfigureJson(JsonSerializerOptions options)
+    {
+        options.RespectRequiredConstructorParameters = true;
+        options.RespectNullableAnnotations = true;
+        options.NumberHandling = JsonNumberHandling.Strict;
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
     }
 
     public static WebApplication Build(WebApplicationBuilder builder)

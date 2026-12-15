@@ -50,6 +50,13 @@ internal static class Workflow
         return await (await client.PutAsJsonAsync($"{Cycle(draft.Cycle.Id)}/entries", input)).ReadAsync<Settings>();
     }
 
+    internal static async Task<Cycle> StartAsync(this HttpClient client, TestDatabase database)
+    {
+        var draft = await client.AssignAsync(await client.CreateAsync(), database);
+        return await (await client.PostAsJsonAsync($"{Cycle(draft.Cycle.Id)}/start",
+            new StartInput(draft.Cycle.Version))).ReadAsync<Cycle>();
+    }
+
     internal static async Task<Settings> CreateAsync(this HttpClient client, SettingsInput? input = null) =>
         await (await client.PostAsJsonAsync(Create, input ?? Input())).ReadAsync<Settings>(HttpStatusCode.Created);
 }

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Application.Cycles;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -6,6 +7,32 @@ namespace Review.Api;
 
 internal static class ApiDocumentation
 {
+    public static Task DescribeSchemaAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context,
+        CancellationToken cancellationToken)
+    {
+        var type = context.JsonTypeInfo.Type;
+        if (type.IsEnum && schema.Enum != null)
+            schema.Type = JsonSchemaType.String;
+        if ((type == typeof(Counts) || type == typeof(Issue)) && schema.Properties != null)
+            schema.Required = schema.Properties.Keys.ToHashSet();
+        if (type == typeof(CriterionInput) && schema.Properties != null)
+        {
+            if (schema.Properties["position"] is OpenApiSchema position)
+            {
+                position.Minimum = "1";
+                position.Maximum = "5";
+            }
+            if (schema.Properties["title"] is OpenApiSchema title)
+            {
+                title.MinLength = 1;
+                title.MaxLength = 200;
+            }
+        }
+        if (context.JsonPropertyInfo?.Name == "expectedVersion")
+            schema.Description = "Версия из последнего чтения cycle.version. При конфликте обновите данные.";
+        return Task.CompletedTask;
+    }
+
     public static async Task ConfigureAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context,
         CancellationToken cancellationToken)
     {

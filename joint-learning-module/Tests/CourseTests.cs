@@ -77,6 +77,11 @@ public class CourseTests
         var doc = await api.Client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         var components = doc.GetProperty("components");
         Assert.Equal("bearer", components.GetProperty("securitySchemes").GetProperty("LocalSession").GetProperty("scheme").GetString());
+        var schemas = components.GetProperty("schemas");
+        Assert.Equal("teacher", schemas.GetProperty("CourseRole").GetProperty("enum")[0].GetString());
+        Assert.Equal("reviewer", schemas.GetProperty("Role").GetProperty("enum")[3].GetString());
+        Assert.Equal("integer", schemas.GetProperty("StartInput").GetProperty("properties")
+            .GetProperty("expectedVersion").GetProperty("type").GetString());
         var operation = doc.GetProperty("paths").GetProperty("/api/v1/me").GetProperty("get");
         Assert.Equal("getMe", operation.GetProperty("operationId").GetString());
         Assert.True(operation.GetProperty("responses").TryGetProperty("401", out _));

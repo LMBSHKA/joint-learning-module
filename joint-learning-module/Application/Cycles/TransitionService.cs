@@ -35,8 +35,8 @@ public sealed class TransitionService(ReviewDb db, DraftService drafts, CourseAc
             new { cycle.Version, teams = entries.Length }, fromState: "draft", toState: "submission");
         await audit.SaveAsync(ct);
         await transaction.CommitAsync(ct);
-        var summaries = entries.Select(e => CycleViews.Summary(e, roster)).ToArray();
-        return CycleViews.Overview(cycle, summaries);
+        var summaries = entries.Select(e => CycleViews.Summary(e, roster, [Role.Teacher])).ToArray();
+        return CycleViews.Overview(cycle, summaries, teacher);
     }
 
     private static IEnumerable<Issue> Inspect(ReviewCycle cycle, ReviewEntry[] entries,
