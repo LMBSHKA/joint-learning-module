@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Application.Cycles;
 using Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Tests;
 
@@ -29,6 +30,24 @@ internal static class Workflow
     {
         Assert.True(response.StatusCode == expected, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<T>(Json))!;
+    }
+
+    internal static async Task<UpdateEntries> AssignmentsAsync(this TestDatabase database, int version = 1)
+    {
+        await using var db = database.Open();
+        var teams = await db.Teams.ToDictionaryAsync(t => t.Name, t => t.Id);
+        var users = await db.Users.ToDictionaryAsync(u => u.Subject, u => u.Id);
+        return new UpdateEntries(version,
+        [
+            new(teams["Орбита"], users["demo:mila"], users["demo:vera"], " Взаимная проверка "),
+            new(teams["Вектор"], users["demo:ivan"], users["demo:oleg"], "Взаимная проверка")
+        ]);
+    }
+
+    internal static async Task<Settings> AssignAsync(this HttpClient client, Settings draft, TestDatabase database)
+    {
+        var input = await database.AssignmentsAsync(draft.Cycle.Version);
+        return await (await client.PutAsJsonAsync($"{Cycle(draft.Cycle.Id)}/entries", input)).ReadAsync<Settings>();
     }
 
     internal static async Task<Settings> CreateAsync(this HttpClient client, SettingsInput? input = null) =>

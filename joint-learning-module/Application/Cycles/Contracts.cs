@@ -30,8 +30,8 @@ internal static class CycleMapping
         cycle.Criteria.OrderBy(c => c.Position)
             .Select(c => new Criterion(c.Id, c.Position, c.Title, c.Description)).ToArray();
 
-    internal static Settings ToSettings(this ReviewCycle cycle) =>
+    internal static Settings ToSettings(this ReviewCycle cycle, EntrySummary[] entries) =>
         new(cycle.ToRef(), cycle.Course.ToInfo(), cycle.Assignment.ToRef(), cycle.ToDeadlines(),
-            cycle.ToCriteria(), [], cycle.State == CycleState.Draft && cycle.Course.ClosedAt == null
-                ? [AllowedAction.EditSettings] : []);
+            cycle.ToCriteria(), entries, cycle.State == CycleState.Draft && cycle.Course.ClosedAt == null
+                ? [AllowedAction.EditSettings, AllowedAction.EditEntries] : []);
 }

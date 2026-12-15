@@ -39,7 +39,7 @@ internal static class ApiDocumentation
             AddError(operation, document, "404", "NOT_FOUND", "Объект не найден.");
             if (operation.OperationId == "createCycle")
                 AddError(operation, document, "409", "CYCLE_EXISTS", "Для задания уже создан цикл.");
-            if (operation.OperationId == "updateSettings")
+            if (operation.OperationId is "updateSettings" or "replaceEntries")
                 AddError(operation, document, "409", "VERSION_CONFLICT", "Обновите данные цикла.");
             AddError(operation, document, "500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
         }

@@ -4,7 +4,7 @@ using Models;
 
 namespace Application.Cycles;
 
-public sealed class DraftService(ReviewDb db, CourseAccessService access, AuditTrail audit, TimeProvider clock)
+public sealed class DraftService(ReviewDb db, CourseAccessService access, CycleViews views, AuditTrail audit, TimeProvider clock)
 {
     public async Task<Settings> CreateAsync(Guid assignmentId, SettingsInput input, CancellationToken ct)
     {
@@ -41,7 +41,7 @@ public sealed class DraftService(ReviewDb db, CourseAccessService access, AuditT
                 throw DomainException.CycleExists(existingId.Value);
             throw;
         }
-        return cycle.ToSettings();
+        return await views.SettingsAsync(cycle, ct);
     }
 
     private Task<Guid?> FindCycleIdAsync(Guid assignmentId, CancellationToken ct) =>
@@ -51,7 +51,7 @@ public sealed class DraftService(ReviewDb db, CourseAccessService access, AuditT
     {
         var cycle = await LoadAsync(cycleId, ct);
         await access.RequireTeacherAsync(cycle.CourseId, ct);
-        return cycle.ToSettings();
+        return await views.SettingsAsync(cycle, ct);
     }
 
     public async Task<Settings> UpdateAsync(Guid cycleId, UpdateSettings input, CancellationToken ct)
@@ -67,7 +67,7 @@ public sealed class DraftService(ReviewDb db, CourseAccessService access, AuditT
             new { previous, Deadlines = cycle.ToDeadlines(), Criteria = cycle.ToCriteria() });
         await audit.SaveAsync(ct);
         await transaction.CommitAsync(ct);
-        return cycle.ToSettings();
+        return await views.SettingsAsync(cycle, ct);
     }
 
     internal async Task<ReviewCycle> EditAsync(Guid id, int expectedVersion, CancellationToken ct)

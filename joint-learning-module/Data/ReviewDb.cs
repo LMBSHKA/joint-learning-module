@@ -18,6 +18,9 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<ReviewCycle> ReviewCycles => Set<ReviewCycle>();
     public DbSet<ReviewCriterion> ReviewCriteria => Set<ReviewCriterion>();
 
+    public DbSet<ReviewEntry> ReviewEntries => Set<ReviewEntry>();
+    public DbSet<ReviewerAssignment> ReviewerAssignments => Set<ReviewerAssignment>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>().HasIndex(x => x.Subject).IsUnique();
@@ -54,6 +57,15 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         criteria.HasIndex(x => new { x.CycleId, x.Position }).IsUnique();
         criteria.Property(x => x.Title).HasMaxLength(200);
         criteria.ToTable(t => t.HasCheckConstraint("ck_criterion_position", "position BETWEEN 1 AND 5"));
+
+        var entries = model.Entity<ReviewEntry>();
+        entries.HasIndex(x => new { x.CycleId, x.TeamId }).IsUnique();
+        entries.Property(x => x.Version).IsConcurrencyToken();
+        entries.HasMany(x => x.Assignments).WithOne().HasForeignKey(x => x.ReviewEntryId);
+
+        var reviewers = model.Entity<ReviewerAssignment>();
+        reviewers.HasIndex(x => x.ReviewEntryId).HasFilter("ended_at IS NULL").IsUnique();
+        reviewers.Property(x => x.Reason).HasMaxLength(2000);
 
         foreach (var entity in model.Model.GetEntityTypes())
         {

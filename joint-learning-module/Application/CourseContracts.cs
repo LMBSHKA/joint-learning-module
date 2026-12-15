@@ -2,7 +2,7 @@ using Models;
 
 namespace Application;
 
-public enum AllowedAction { CreateCycle, OpenCycle, EditSettings }
+public enum AllowedAction { CreateCycle, OpenCycle, EditSettings, EditEntries }
 
 public sealed record UserInfo(Guid Id, string DisplayName);
 public sealed record TeamInfo(Guid Id, string Name);

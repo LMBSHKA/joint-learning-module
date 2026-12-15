@@ -311,6 +311,82 @@ namespace Data.Migrations
                     b.ToTable("review_cycles");
                 });
 
+            modelBuilder.Entity("Models.ReviewEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CoordinatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("coordinator_id");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoordinatorId");
+
+                    b.HasIndex("TeamId");
+
+                    b.HasIndex("CycleId", "TeamId")
+                        .IsUnique();
+
+                    b.ToTable("review_entries");
+                });
+
+            modelBuilder.Entity("Models.ReviewerAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ReviewEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_entry_id");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewEntryId")
+                        .IsUnique()
+                        .HasFilter("ended_at IS NULL");
+
+                    b.HasIndex("ReviewerId");
+
+                    b.ToTable("reviewer_assignments");
+                });
+
             modelBuilder.Entity("Models.Team", b =>
                 {
                     b.Property<Guid>("Id")
@@ -484,6 +560,50 @@ namespace Data.Migrations
                     b.Navigation("Course");
                 });
 
+            modelBuilder.Entity("Models.ReviewEntry", b =>
+                {
+                    b.HasOne("Models.User", "Coordinator")
+                        .WithMany()
+                        .HasForeignKey("CoordinatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.ReviewCycle", "Cycle")
+                        .WithMany()
+                        .HasForeignKey("CycleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Team", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Coordinator");
+
+                    b.Navigation("Cycle");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Models.ReviewerAssignment", b =>
+                {
+                    b.HasOne("Models.ReviewEntry", null)
+                        .WithMany("Assignments")
+                        .HasForeignKey("ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.User", "Reviewer")
+                        .WithMany()
+                        .HasForeignKey("ReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Reviewer");
+                });
+
             modelBuilder.Entity("Models.Team", b =>
                 {
                     b.HasOne("Models.Course", "Course")
@@ -517,6 +637,11 @@ namespace Data.Migrations
             modelBuilder.Entity("Models.ReviewCycle", b =>
                 {
                     b.Navigation("Criteria");
+                });
+
+            modelBuilder.Entity("Models.ReviewEntry", b =>
+                {
+                    b.Navigation("Assignments");
                 });
 #pragma warning restore 612, 618
         }
