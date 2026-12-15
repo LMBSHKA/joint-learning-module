@@ -46,6 +46,7 @@ public static class Program
         builder.Services.AddScoped<TeamDirectory>();
         builder.Services.AddScoped<CycleViews>();
         builder.Services.AddScoped<AssignmentService>();
+        builder.Services.AddScoped<TransitionService>();
         builder.Services.AddControllers()
             .AddJsonOptions(options =>
             {

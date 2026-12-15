@@ -33,5 +33,5 @@ internal static class CycleMapping
     internal static Settings ToSettings(this ReviewCycle cycle, EntrySummary[] entries) =>
         new(cycle.ToRef(), cycle.Course.ToInfo(), cycle.Assignment.ToRef(), cycle.ToDeadlines(),
             cycle.ToCriteria(), entries, cycle.State == CycleState.Draft && cycle.Course.ClosedAt == null
-                ? [AllowedAction.EditSettings, AllowedAction.EditEntries] : []);
+                ? [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness] : []);
 }

@@ -1,6 +1,6 @@
 namespace Models;
 
-public sealed class DomainException(string code, string message) : Exception(message)
+public class DomainException(string code, string message) : Exception(message)
 {
     public string Code { get; } = code;
     public Dictionary<string, string[]>? Errors { get; init; }

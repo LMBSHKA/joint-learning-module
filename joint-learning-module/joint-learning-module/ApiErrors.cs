@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Application.Cycles;
 using Models;
 
 namespace Review.Api;
@@ -16,6 +17,9 @@ internal sealed record ApiError(string Code, string Message, string TraceId)
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? ExistingCycleId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Issue[]? Blockers { get; init; }
 }
 
 internal static class ApiErrors
@@ -77,6 +81,7 @@ internal static class ApiErrors
         new(error.Code, error.Message, context.TraceIdentifier) {
             Errors = error.Errors,
             CurrentVersion = error.CurrentVersion,
-            ExistingCycleId = error.ExistingCycleId
+            ExistingCycleId = error.ExistingCycleId,
+            Blockers = (error as TransitionBlockedException)?.Blockers
         };
 }
