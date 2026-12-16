@@ -6,6 +6,7 @@ public interface IReviewEntryRepository : IRepository<ReviewEntry>
 {
     Task<ReviewEntry?> FindWithDetailsAsync(Guid entryId, CancellationToken ct);
     Task<ReviewEntry?> FindForReviewAsync(Guid entryId, bool forUpdate, CancellationToken ct);
+    Task<ReviewEntry?> FindForRemarkAsync(Guid remarkId, bool forUpdate, CancellationToken ct);
     Task<ReviewEntry?> FindWithCycleAsync(Guid entryId, CancellationToken ct);
     Task<ReviewEntry[]> ListForCycleAsync(Guid cycleId, CancellationToken ct);
     Task<ReviewEntry[]> ListForPinningAsync(Guid cycleId, CancellationToken ct);

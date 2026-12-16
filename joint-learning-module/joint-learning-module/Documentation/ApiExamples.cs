@@ -97,7 +97,14 @@ internal static class ApiExamples
             "Не указано число участников опроса.", "Без размера выборки нельзя оценить выводы.");
         var remark = new RemarkCard(new RemarkSummary(RemarkId, 1, RemarkState.New, review.Criteria[0],
                 publication.Problem, null, null, false), 1, assigned with { Version = 4, RemarkCount = 1 },
-            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), []);
+            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [],
+            [AllowedAction.ClarifyRemark]);
+        var clarification = new ClarificationInput(remark.Version, "Укажите размер выборки рядом с таблицей на странице 2.");
+        var clarified = remark with
+        {
+            Version = 2,
+            Clarifications = [new Clarification(Id(19), vera, clarification.Text, due.AddHours(13))]
+        };
         var completed = card with
         {
             Entry = assigned with
@@ -155,7 +162,8 @@ internal static class ApiExamples
             ["openReview"] = new(review, new OpenReviewInput(4)),
             ["getReview"] = new(card),
             ["publishRemark"] = new(remark, publication),
-            ["getRemark"] = new(remark),
+            ["getRemark"] = new(clarified),
+            ["clarifyRemark"] = new(clarified, clarification),
             ["completeReview"] = new(completed, new CompleteReviewInput(assigned.Version)),
             ["openRework"] = new(rework, new OpenReworkInput(review.Version)),
             ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
@@ -183,6 +191,7 @@ internal static class ApiExamples
             "getEntry" or "getReview" => "entryId",
             "publishRemark" => "problem",
             "getRemark" => "remarkId",
+            "clarifyRemark" => "text",
             "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",

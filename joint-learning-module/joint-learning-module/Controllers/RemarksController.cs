@@ -26,4 +26,10 @@ public sealed class RemarksController(IRemarkService remarks) : ControllerBase
     [EndpointSummary("Открыть замечание")]
     [EndpointDescription("Преподаватель, участник команды авторов или назначенный рецензент с момента публикации. Возьмите remarks[].id из карточки работы или рецензии. reviewVersionId указывает на проверявшуюся версию.")]
     public Task<RemarkCard> Get(Guid remarkId, CancellationToken ct) => remarks.GetAsync(remarkId, ct);
+
+    [HttpPost("clarifications", Name = "clarifyRemark")]
+    [EndpointSummary("Добавить уточнение к замечанию")]
+    [EndpointDescription("Автор с действующим назначением до срока текущего этапа review или rework, в том числе после завершения рецензии. Передайте remark.id из карточки, её version в expectedVersion и текст в text. Исходная формулировка сохраняется, уточнения добавляются в clarifications.")]
+    public Task<RemarkCard> Clarify(Guid remarkId, ClarificationInput input, CancellationToken ct) =>
+        remarks.ClarifyAsync(remarkId, input, ct);
 }

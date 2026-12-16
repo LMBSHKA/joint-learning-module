@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Application.DTO.Courses;
 using Application.DTO.Remarks;
 using Application.Enums;
@@ -6,6 +7,7 @@ using Application.Extensions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Mapping;
+using Application.Records;
 using Application.Rules;
 using Application.Validation;
 using Models.Entities;
@@ -95,10 +97,32 @@ public sealed class RemarkService(
             throw DomainException.Invalid(errors);
     }
 
-    public async Task<RemarkCard> GetAsync(Guid remarkId, CancellationToken ct)
+    private sealed record ClarificationEvent(int Version, string Text);
+
+    public async Task<RemarkCard> ClarifyAsync(Guid remarkId, ClarificationInput input, CancellationToken ct)
     {
-        var remark = await unitOfWork.Remarks.GetByIdAsync(remarkId, ct) ?? throw DomainException.NotFound();
-        var entry = await unitOfWork.ReviewEntries.FindWithDetailsAsync(remark.ReviewEntryId, ct)
+        var context = await RequireVisibleAsync(remarkId, forUpdate: true, ct);
+        var remark = context.Remark;
+        var cycle = context.Entry.Cycle;
+        if (!RemarkRules.IsAuthor(context, access.Current.Id))
+            throw DomainException.Forbidden();
+        remark.Advance(input.ExpectedVersion);
+        if (!RemarkRules.CanClarify(context))
+            throw DomainException.Blocked();
+        if (clock.GetUtcNow() >= CycleRules.NextDueAt(cycle))
+            throw new DomainException("DEADLINE_EXPIRED", "Срок этапа истёк.");
+        if (!InputText.IsValid(input.Text, 2000))
+            throw DomainException.Invalid(new() { ["text"] = ["Напишите уточнение в пределах 2000 символов."] });
+
+        audit.Record(cycle.CourseId, access.Current.Id, "remark", remarkId, "clarifyRemark",
+            new ClarificationEvent(remark.Version, input.Text.Trim()));
+        await unitOfWork.SaveChangesAsync(ct);
+        return await GetAsync(remarkId, ct);
+    }
+
+    private async Task<VisibleRemark> RequireVisibleAsync(Guid remarkId, bool forUpdate, CancellationToken ct)
+    {
+        var entry = await unitOfWork.ReviewEntries.FindForRemarkAsync(remarkId, forUpdate, ct)
             ?? throw DomainException.NotFound();
         var cycle = entry.Cycle;
         var member = await access.RequireAsync(cycle.CourseId, ct);
@@ -107,9 +131,25 @@ public sealed class RemarkService(
         if (!CycleRules.CanViewEntry(roles, cycle.State, entry.ReviewVersionId))
             throw DomainException.NotFound();
 
-        var current = entry.Remarks.Single(r => r.Id == remarkId);
-        return new RemarkCard(entry.ToRemarks().Single(r => r.Id == remarkId), current.Version,
-            views.Summary(entry, roster, roles, cycle), cycle.ToRef(), current.WorkVersionId,
-            new UserInfo(current.AuthorId, current.Author.DisplayName), current.Justification, current.PublishedAt, []);
+        return new VisibleRemark(entry, entry.Remarks.Single(r => r.Id == remarkId), roster, roles);
+    }
+
+    public async Task<RemarkCard> GetAsync(Guid remarkId, CancellationToken ct)
+    {
+        var context = await RequireVisibleAsync(remarkId, forUpdate: false, ct);
+        var (entry, remark, roster, roles) = context;
+        var cycle = entry.Cycle;
+        var author = new UserInfo(remark.AuthorId, remark.Author.DisplayName);
+        var history = await unitOfWork.Remarks.ListClarificationsAsync(remark, ct);
+        var clarifications = history.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
+            .Select(a => (Event: a, Data: JsonSerializer.Deserialize<ClarificationEvent>(a.Changes, JsonSerializerOptions.Web)!))
+            .Where(item => item.Data.Version <= remark.Version)
+            .Select(item => new Clarification(item.Event.Id, author, item.Data.Text, item.Event.CreatedAt)).ToArray();
+        var canClarify = RemarkRules.IsAuthor(context, access.Current.Id) && RemarkRules.CanClarify(context)
+            && clock.GetUtcNow() < CycleRules.NextDueAt(cycle);
+        return new RemarkCard(entry.ToRemarks().Single(r => r.Id == remarkId), remark.Version,
+            views.Summary(entry, roster, roles, cycle), cycle.ToRef(), remark.WorkVersionId,
+            author, remark.Justification, remark.PublishedAt, clarifications,
+            canClarify ? [AllowedAction.ClarifyRemark] : []);
     }
 }

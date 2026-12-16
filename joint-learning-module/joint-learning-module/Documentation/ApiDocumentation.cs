@@ -45,8 +45,13 @@ internal static class ApiDocumentation
                     text.MinLength = 1;
                     text.MaxLength = 2000;
                 }
+        if (type == typeof(ClarificationInput) && schema.Properties?["text"] is OpenApiSchema clarification)
+        {
+            clarification.MinLength = 1;
+            clarification.MaxLength = 2000;
+        }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version. При конфликте перечитайте объект.";
+            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для уточнения — version карточки замечания. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -159,6 +164,10 @@ internal static class ApiDocumentation
             case "updateSettings":
             case "replaceEntries":
                 Add("409", stale, blocked);
+                break;
+            case "clarifyRemark":
+                Add("409", stale with { Message = "Обновите данные замечания." }, blocked,
+                    new ApiError("DEADLINE_EXPIRED", "Срок этапа истёк.", "0HNC:0001"));
                 break;
             case "publishRemark":
                 Add("409", stale with { Message = "Обновите данные работы." }, blocked,

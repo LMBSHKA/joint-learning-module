@@ -7,4 +7,4 @@ namespace Application.DTO.Remarks;
 
 public sealed record RemarkCard(RemarkSummary Remark, int Version, EntrySummary Entry, CycleRef Cycle,
     Guid ReviewVersionId, UserInfo Author, string Justification, DateTimeOffset PublishedAt,
-    AllowedAction[] AllowedActions);
+    Clarification[] Clarifications, AllowedAction[] AllowedActions);
