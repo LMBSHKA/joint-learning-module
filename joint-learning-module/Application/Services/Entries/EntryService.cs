@@ -143,7 +143,7 @@ public sealed class EntryService(
         var hasReadyUpload = cycle.State == CycleState.Submission && roles.Contains(Role.Coordinator)
             && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
         return new Entry(views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(),
-            cycle.Assignment.ToRef(), cycle.ToDeadlines(), versions, entry.ToRemarks());
+            cycle.Assignment.ToRef(), cycle.ToDeadlines(), versions, entry.ToRemarks(clock.GetUtcNow()));
     }
 
     public async Task<VersionFile> OpenFileAsync(Guid versionId, CancellationToken ct)

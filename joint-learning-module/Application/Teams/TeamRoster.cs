@@ -1,3 +1,4 @@
+using Application.DTO.Courses;
 using Application.DTO.Teams;
 using Application.Records;
 using Models.Exceptions;
@@ -12,6 +13,8 @@ public sealed class TeamRoster(TeamInfo[] teams, TeamMember[] members)
     public bool IsAuthor(Guid teamId, Guid userId) => byUser[userId].Any(m => m.Team.Id == teamId);
     public bool CanReview(Guid teamId, Guid userId) => byUser.Contains(userId) && !IsAuthor(teamId, userId);
     public TeamInfo? TeamOf(Guid userId) => byUser[userId].FirstOrDefault()?.Team;
+    public UserInfo[] Authors(Guid teamId) =>
+        members.Where(m => m.Team.Id == teamId).Select(m => m.User).ToArray();
 
     public TeamOptions Options(Guid? teamId)
     {

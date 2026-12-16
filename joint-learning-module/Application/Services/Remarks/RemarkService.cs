@@ -1,13 +1,11 @@
 using System.Text.Json;
 using Application.DTO.Courses;
 using Application.DTO.Remarks;
-using Application.Enums;
 using Application.Exceptions;
 using Application.Extensions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Mapping;
-using Application.Records;
 using Application.Rules;
 using Application.Validation;
 using Models.Entities;
@@ -18,6 +16,7 @@ namespace Application.Services.Remarks;
 public sealed class RemarkService(
     IUnitOfWork unitOfWork,
     ICourseAccessService access,
+    IRemarkAccess remarkAccess,
     ITeamDirectory directory,
     ICycleViews views,
     IAuditTrail audit,
@@ -101,7 +100,7 @@ public sealed class RemarkService(
 
     public async Task<RemarkCard> ClarifyAsync(Guid remarkId, ClarificationInput input, CancellationToken ct)
     {
-        var context = await RequireVisibleAsync(remarkId, forUpdate: true, ct);
+        var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
         var remark = context.Remark;
         var cycle = context.Entry.Cycle;
         if (!RemarkRules.IsAuthor(context, access.Current.Id))
@@ -120,23 +119,9 @@ public sealed class RemarkService(
         return await GetAsync(remarkId, ct);
     }
 
-    private async Task<VisibleRemark> RequireVisibleAsync(Guid remarkId, bool forUpdate, CancellationToken ct)
-    {
-        var entry = await unitOfWork.ReviewEntries.FindForRemarkAsync(remarkId, forUpdate, ct)
-            ?? throw DomainException.NotFound();
-        var cycle = entry.Cycle;
-        var member = await access.RequireAsync(cycle.CourseId, ct);
-        var roster = await directory.LoadAsync(cycle.CourseId, ct);
-        var roles = CycleRules.Roles(cycle, entry, member, roster);
-        if (!CycleRules.CanViewEntry(roles, cycle.State, entry.ReviewVersionId))
-            throw DomainException.NotFound();
-
-        return new VisibleRemark(entry, entry.Remarks.Single(r => r.Id == remarkId), roster, roles);
-    }
-
     public async Task<RemarkCard> GetAsync(Guid remarkId, CancellationToken ct)
     {
-        var context = await RequireVisibleAsync(remarkId, forUpdate: false, ct);
+        var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: false, ct);
         var (entry, remark, roster, roles) = context;
         var cycle = entry.Cycle;
         var author = new UserInfo(remark.AuthorId, remark.Author.DisplayName);
@@ -145,11 +130,10 @@ public sealed class RemarkService(
             .Select(a => (Event: a, Data: JsonSerializer.Deserialize<ClarificationEvent>(a.Changes, JsonSerializerOptions.Web)!))
             .Where(item => item.Data.Version <= remark.Version)
             .Select(item => new Clarification(item.Event.Id, author, item.Data.Text, item.Event.CreatedAt)).ToArray();
-        var canClarify = RemarkRules.IsAuthor(context, access.Current.Id) && RemarkRules.CanClarify(context)
-            && clock.GetUtcNow() < CycleRules.NextDueAt(cycle);
-        return new RemarkCard(entry.ToRemarks().Single(r => r.Id == remarkId), remark.Version,
+        var now = clock.GetUtcNow();
+        return new RemarkCard(entry.ToRemarks(now).Single(r => r.Id == remarkId), remark.Version,
             views.Summary(entry, roster, roles, cycle), cycle.ToRef(), remark.WorkVersionId,
             author, remark.Justification, remark.PublishedAt, clarifications,
-            canClarify ? [AllowedAction.ClarifyRemark] : []);
+            remark.ToTask(now), RemarkRules.Actions(context, access.Current.Id, now));
     }
 }

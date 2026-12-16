@@ -8,7 +8,7 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
 {
     private IQueryable<ReviewEntry> WithActiveReviewer =>
         ReadOnly.AsSingleQuery().Include(e => e.Versions).ThenInclude(v => v.Artifact)
-            .Include(e => e.Remarks)
+            .Include(e => e.Remarks).ThenInclude(r => r.Task)
             .Include(e => e.Team).Include(e => e.Coordinator)
             .Include(e => e.Assignments.Where(a => a.EndedAt == null)).ThenInclude(a => a.Reviewer)
             .Include(e => e.Assignments.Where(a => a.EndedAt == null)).ThenInclude(a => a.Completion)
@@ -18,6 +18,7 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
         WithActiveReviewer
             .Include(e => e.Remarks).ThenInclude(r => r.Criterion)
             .Include(e => e.Remarks).ThenInclude(r => r.Author)
+            .Include(e => e.Remarks).ThenInclude(r => r.Task).ThenInclude(t => t!.Assignee)
             .Include(e => e.Cycle).ThenInclude(c => c.Course)
             .Include(e => e.Cycle).ThenInclude(c => c.Assignment)
             .Include(e => e.Versions).ThenInclude(v => v.Author);

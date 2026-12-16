@@ -369,6 +369,45 @@ namespace Data.Migrations
                     b.ToTable("remarks");
                 });
 
+            modelBuilder.Entity("Models.Entities.RemarkTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssigneeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<Guid>("RemarkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("remark_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssigneeId");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("RemarkId")
+                        .IsUnique();
+
+                    b.ToTable("remark_tasks");
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewCompletion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -841,6 +880,29 @@ namespace Data.Migrations
                     b.Navigation("Criterion");
                 });
 
+            modelBuilder.Entity("Models.Entities.RemarkTask", b =>
+                {
+                    b.HasOne("Models.Entities.User", "Assignee")
+                        .WithMany()
+                        .HasForeignKey("AssigneeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.Remark", null)
+                        .WithOne("Task")
+                        .HasForeignKey("Models.Entities.RemarkTask", "RemarkId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Assignee");
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewCompletion", b =>
                 {
                     b.HasOne("Models.Entities.ReviewerAssignment", null)
@@ -997,6 +1059,11 @@ namespace Data.Migrations
                     b.Navigation("Artifact");
 
                     b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("Models.Entities.Remark", b =>
+                {
+                    b.Navigation("Task");
                 });
 
             modelBuilder.Entity("Models.Entities.ReviewCycle", b =>

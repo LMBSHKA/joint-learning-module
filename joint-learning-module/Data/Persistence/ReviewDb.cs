@@ -22,6 +22,7 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<ReviewerAssignment> ReviewerAssignments => Set<ReviewerAssignment>();
     public DbSet<ReviewCompletion> ReviewCompletions => Set<ReviewCompletion>();
     public DbSet<Remark> Remarks => Set<Remark>();
+    public DbSet<RemarkTask> RemarkTasks => Set<RemarkTask>();
 
     public DbSet<WorkVersion> WorkVersions => Set<WorkVersion>();
     public DbSet<Artifact> Artifacts => Set<Artifact>();
@@ -109,6 +110,10 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         remarks.HasOne<WorkVersion>().WithMany()
             .HasForeignKey(r => new { r.WorkVersionId, r.ReviewEntryId })
             .HasPrincipalKey(v => new { v.Id, v.ReviewEntryId });
+
+        var tasks = model.Entity<RemarkTask>();
+        tasks.HasOne<Remark>().WithOne(r => r.Task).HasForeignKey<RemarkTask>(t => t.RemarkId);
+        tasks.HasOne<User>().WithMany().HasForeignKey(t => t.CreatedBy);
 
         var artifacts = model.Entity<Artifact>();
         artifacts.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);

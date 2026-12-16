@@ -51,7 +51,7 @@ internal static class ApiDocumentation
             clarification.MaxLength = 2000;
         }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для уточнения — version карточки замечания. При конфликте перечитайте объект.";
+            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для уточнения и принятия — version карточки замечания. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -165,6 +165,10 @@ internal static class ApiDocumentation
             case "replaceEntries":
                 Add("409", stale, blocked);
                 break;
+            case "getAssignees":
+                Add("409", blocked, new ApiError("DEADLINE_EXPIRED", "Срок этапа истёк.", "0HNC:0001"));
+                break;
+            case "acceptRemark":
             case "clarifyRemark":
                 Add("409", stale with { Message = "Обновите данные замечания." }, blocked,
                     new ApiError("DEADLINE_EXPIRED", "Срок этапа истёк.", "0HNC:0001"));

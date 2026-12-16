@@ -37,7 +37,14 @@ internal static class CycleRules
         if (cycle.State == CycleState.Draft)
             return [];
         if (roster.IsAuthor(entry.TeamId, member.UserId))
-            return entry.CoordinatorId == member.UserId ? [Role.Member, Role.Coordinator] : [Role.Member];
+        {
+            var roles = new List<Role> { Role.Member };
+            if (entry.CoordinatorId == member.UserId)
+                roles.Add(Role.Coordinator);
+            if (entry.Remarks.Any(r => r.Task?.AssigneeId == member.UserId && r.IsOpen()))
+                roles.Add(Role.Assignee);
+            return roles.ToArray();
+        }
         if (roster.CanReview(entry.TeamId, member.UserId)
             && entry.Assignments.Any(a => a.EndedAt == null && a.ReviewerId == member.UserId))
             return [Role.Reviewer];

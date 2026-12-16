@@ -33,6 +33,16 @@ internal static class Remarks
         return await response.ReadAsync<RemarkCard>(HttpStatusCode.Created);
     }
 
+    internal static async Task<RemarkCard> AcceptOrbitAsync(this ApiHost api, RemarkCard card)
+    {
+        var client = api.SignIn("mila");
+        var path = Card(card.Remark.Id);
+        var options = await (await client.GetAsync($"{path}/assignees")).ReadAsync<AssigneeOptions>();
+        var assignee = options.Assignees.Single(u => u.Id != card.Entry.Coordinator.Id);
+        var input = new AcceptRemarkInput(options.Version, assignee.Id, options.ReworkDueAt);
+        return await (await client.PostAsJsonAsync($"{path}/accept", input)).ReadAsync<RemarkCard>();
+    }
+
     internal static async Task<Cycle> OpenReworkAsync(this ApiHost api, Cycle cycle, EntrySummary orbit)
     {
         var vector = cycle.Entries.Single(e => e.Team.Name == "Вектор");

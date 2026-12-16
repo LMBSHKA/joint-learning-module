@@ -41,6 +41,8 @@ internal static class ModuleServiceCollectionExtensions
         services.AddScoped<IEntryService, EntryService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<IRemarkService, RemarkService>();
+        services.AddScoped<IRemarkAccess, RemarkAccess>();
+        services.AddScoped<IRemarkTaskService, RemarkTaskService>();
         services.AddScoped<IArtifactService, ArtifactService>();
         return services;
     }

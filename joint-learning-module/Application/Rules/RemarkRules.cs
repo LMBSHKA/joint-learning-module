@@ -10,7 +10,23 @@ internal static class RemarkRules
     internal static bool IsAuthor(VisibleRemark context, Guid actorId) =>
         context.Roles.Contains(Role.Reviewer) && context.Remark.AuthorId == actorId;
 
-    internal static bool CanClarify(VisibleRemark context) =>
+    private static bool IsActive(VisibleRemark context) =>
         context.Entry.Cycle.Course.ClosedAt == null &&
-        context.Entry.Cycle.State is CycleState.Review or CycleState.Rework && context.Remark.IsOpen();
+        context.Entry.Cycle.State is CycleState.Review or CycleState.Rework;
+
+    internal static bool CanClarify(VisibleRemark context) => IsActive(context) && context.Remark.IsOpen();
+
+    internal static bool CanAccept(VisibleRemark context) =>
+        IsActive(context) && context.Remark is { State: RemarkState.New, Task: null };
+
+    internal static AllowedAction[] Actions(VisibleRemark context, Guid actorId, DateTimeOffset now)
+    {
+        if (now >= CycleRules.NextDueAt(context.Entry.Cycle))
+            return [];
+        if (IsAuthor(context, actorId) && CanClarify(context))
+            return [AllowedAction.ClarifyRemark];
+        if (context.Roles.Contains(Role.Coordinator) && CanAccept(context))
+            return [AllowedAction.GetAssignees, AllowedAction.AcceptRemark];
+        return [];
+    }
 }

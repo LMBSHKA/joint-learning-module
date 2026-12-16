@@ -83,7 +83,7 @@ public sealed class ReviewService(
         var version = entry.Versions.Single(v => v.Id == entry.ReviewVersionId);
         var completion = entry.CurrentCompletion();
         return new Review(views.Summary(entry, roster, roles, cycle), cycle.ToRef(), cycle.ToDeadlines(),
-            cycle.ToCriteria(), version.ToInfo(entry.ReviewVersionId), entry.ToRemarks(),
+            cycle.ToCriteria(), version.ToInfo(entry.ReviewVersionId), entry.ToRemarks(clock.GetUtcNow()),
             completion?.CompletedAt, completion?.NoRemarks);
     }
 }

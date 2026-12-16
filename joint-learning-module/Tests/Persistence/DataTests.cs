@@ -70,6 +70,25 @@ public class DataTests
     }
 
     [Fact]
+    public async Task TaskUpgradePreservesPublishedRemarkWithoutCreatingTask()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var api = await ApiHost.StartAsync(database: database);
+        var cycle = await api.OpenReviewAsync(database);
+        var published = await api.PublishOrbitAsync(cycle);
+        await using var db = database.Open();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.MigrateAsync("AddRemarks");
+            await db.Database.MigrateAsync();
+        }
+        Assert.False(await db.RemarkTasks.AnyAsync());
+        Assert.Equal(published.Remark.Id, (await db.Remarks.SingleAsync()).Id);
+        await api.AcceptOrbitAsync(published);
+        Assert.Equal(published.Remark.Id, (await db.RemarkTasks.SingleAsync()).RemarkId);
+    }
+
+    [Fact]
     public void PostgreSqlCanGenerateWorkVersionUpgradeAndRollback()
     {
         var options = new DbContextOptionsBuilder<ReviewDb>().UseNpgsql().Options;
