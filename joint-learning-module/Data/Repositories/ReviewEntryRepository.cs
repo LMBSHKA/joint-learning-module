@@ -10,14 +10,24 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
         ReadOnly.AsSingleQuery().Include(e => e.Versions).ThenInclude(v => v.Artifact)
             .Include(e => e.Team).Include(e => e.Coordinator)
             .Include(e => e.Assignments.Where(a => a.EndedAt == null)).ThenInclude(a => a.Reviewer)
+            .Include(e => e.Assignments.Where(a => a.EndedAt == null)).ThenInclude(a => a.Completion)
             .OrderBy(e => e.Team.Name).ThenBy(e => e.Id);
 
-    public Task<ReviewEntry?> FindWithDetailsAsync(Guid entryId, CancellationToken ct) =>
+    private IQueryable<ReviewEntry> WithDetails =>
         WithActiveReviewer
             .Include(e => e.Cycle).ThenInclude(c => c.Course)
             .Include(e => e.Cycle).ThenInclude(c => c.Assignment)
-            .Include(e => e.Versions).ThenInclude(v => v.Author)
+            .Include(e => e.Versions).ThenInclude(v => v.Author);
+
+    public Task<ReviewEntry?> FindWithDetailsAsync(Guid entryId, CancellationToken ct) =>
+        WithDetails.SingleOrDefaultAsync(e => e.Id == entryId, ct);
+
+    public Task<ReviewEntry?> FindForReviewAsync(Guid entryId, bool forUpdate, CancellationToken ct)
+    {
+        var query = forUpdate ? WithDetails.AsTracking() : WithDetails;
+        return query.Include(e => e.Cycle).ThenInclude(c => c.Criteria)
             .SingleOrDefaultAsync(e => e.Id == entryId, ct);
+    }
 
     public Task<ReviewEntry?> FindWithCycleAsync(Guid entryId, CancellationToken ct) =>
         ReadOnly.Include(e => e.Cycle).SingleOrDefaultAsync(e => e.Id == entryId, ct);

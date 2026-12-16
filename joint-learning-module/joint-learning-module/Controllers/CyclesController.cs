@@ -19,4 +19,9 @@ public sealed class CyclesController(ICycleQueries cycles) : ControllerBase
     [EndpointSummary("Обзор цикла")]
     [EndpointDescription("Возьмите ID из items[].cycle.id. Для преподавателя доступны все работы, для студента после запуска — работы своей команды и назначенные проверки.")]
     public Task<Cycle> Get(Guid cycleId, CancellationToken ct) => cycles.GetAsync(cycleId, ct);
+
+    [HttpGet("{cycleId}/result", Name = "getCycleResult")]
+    [EndpointSummary("Получить сводку и итог цикла")]
+    [EndpointDescription("Возьмите ID из обзора цикла. На этапе rework преподавателю доступна предварительная сводка с closedAt=null. После закрытия преподаватель видит все работы, участники видят только доступные работы и счётчики по ним.")]
+    public Task<CycleResult> Result(Guid cycleId, CancellationToken ct) => cycles.ResultAsync(cycleId, ct);
 }

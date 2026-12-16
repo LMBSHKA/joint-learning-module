@@ -20,6 +20,7 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
 
     public DbSet<ReviewEntry> ReviewEntries => Set<ReviewEntry>();
     public DbSet<ReviewerAssignment> ReviewerAssignments => Set<ReviewerAssignment>();
+    public DbSet<ReviewCompletion> ReviewCompletions => Set<ReviewCompletion>();
 
     public DbSet<WorkVersion> WorkVersions => Set<WorkVersion>();
     public DbSet<Artifact> Artifacts => Set<Artifact>();
@@ -82,6 +83,14 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         var reviewers = model.Entity<ReviewerAssignment>();
         reviewers.HasIndex(x => x.ReviewEntryId).HasFilter("ended_at IS NULL").IsUnique();
         reviewers.Property(x => x.Reason).HasMaxLength(2000);
+
+        var completions = model.Entity<ReviewCompletion>();
+        completions.HasOne<ReviewerAssignment>().WithOne(a => a.Completion)
+            .HasForeignKey<ReviewCompletion>(x => new { x.ReviewerAssignmentId, x.ReviewEntryId })
+            .HasPrincipalKey<ReviewerAssignment>(a => new { a.Id, a.ReviewEntryId });
+        completions.HasOne<WorkVersion>().WithMany()
+            .HasForeignKey(x => new { x.WorkVersionId, x.ReviewEntryId })
+            .HasPrincipalKey(v => new { v.Id, v.ReviewEntryId });
 
         var artifacts = model.Entity<Artifact>();
         artifacts.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);

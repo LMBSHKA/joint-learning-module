@@ -12,7 +12,7 @@ public sealed class TransitionController(ITransitionService transitions) : Contr
 {
     [HttpGet("readiness", Name = "checkReadiness")]
     [EndpointSummary("Проверить готовность к переходу")]
-    [EndpointDescription("Преподаватель. Укажите ID цикла и action=start для открытия сдачи или action=openReview для начала проверки. В blockers вернутся причины и ID несданных работ. Данные не меняются.")]
+    [EndpointDescription("Преподаватель. Укажите ID цикла и action=start, openReview, openRework или close для открытия сдачи, рецензирования, доработки или завершения цикла соответственно. Для openReview и close проверяются доступность и целостность PDF. В blockers вернутся причины и ID работ. Данные не меняются.")]
     public Task<Readiness> Check(Guid cycleId, [FromQuery, BindRequired] Transition action, CancellationToken ct) =>
         transitions.CheckAsync(cycleId, action, ct);
 
@@ -27,4 +27,16 @@ public sealed class TransitionController(ITransitionService transitions) : Contr
     [EndpointDescription("Преподаватель на этапе сдачи. Передайте expectedVersion из cycle.version проверки готовности openReview. Сервер повторно проверит работы и закрепит v1 каждой команды одной транзакцией.")]
     public Task<Cycle> OpenReview(Guid cycleId, OpenReviewInput input, CancellationToken ct) =>
         transitions.OpenReviewAsync(cycleId, input, ct);
+
+    [HttpPost("open-rework", Name = "openRework")]
+    [EndpointSummary("Открыть доработку")]
+    [EndpointDescription("Преподаватель на этапе review. Передайте expectedVersion из cycle.version проверки готовности openRework. Каждая рецензия должна быть явно завершена, в том числе без замечаний.")]
+    public Task<Cycle> OpenRework(Guid cycleId, OpenReworkInput input, CancellationToken ct) =>
+        transitions.OpenReworkAsync(cycleId, input, ct);
+
+    [HttpPost("close", Name = "closeCycle")]
+    [EndpointSummary("Завершить цикл")]
+    [EndpointDescription("Преподаватель на этапе rework. Передайте expectedVersion из cycle.version проверки готовности close. Сервер повторно проверит работы и рецензии, сохранит время закрытия и запретит изменения. Если закреплённый PDF недоступен или повреждён, вернётся 409 с FILE_NOT_READY в blockers.")]
+    public Task<Cycle> Close(Guid cycleId, CloseInput input, CancellationToken ct) =>
+        transitions.CloseAsync(cycleId, input, ct);
 }

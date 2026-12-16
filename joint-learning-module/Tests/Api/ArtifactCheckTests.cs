@@ -1,4 +1,5 @@
 using System.Net;
+using Data.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Models.Enums;
 using Tests.Support;
@@ -7,6 +8,32 @@ namespace Tests.Api;
 
 public class ArtifactCheckTests
 {
+    [Theory]
+    [InlineData(ArtifactState.Checking)]
+    [InlineData(ArtifactState.Failed)]
+    public async Task ClosingCycleFreezesPendingUploadsAndRejectsLateInspectionResults(ArtifactState state)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var api = await ApiHost.StartAsync(database: database);
+        var cycle = await api.SignIn("teacher").StartAsync(database);
+        var orbit = cycle.Entries.Single(e => e.Team.Name == "Орбита");
+        var owner = api.SignIn("mila");
+        var upload = await owner.UploadAsync(orbit.Id);
+        await using var db = database.Open();
+        await db.Artifacts.ExecuteUpdateAsync(s => s.SetProperty(a => a.State, state));
+        var before = await db.Artifacts.AsNoTracking().SingleAsync();
+        await db.ReviewCycles.ExecuteUpdateAsync(s => s.SetProperty(c => c.State, CycleState.Completed)
+            .SetProperty(c => c.ClosedAt, DateTimeOffset.UtcNow));
+
+        var status = await owner.CheckAsync(upload.Id);
+        Assert.Equal(state, status.State);
+        var unit = new UnitOfWork(db);
+        Assert.False(await unit.Artifacts.TrySaveInspectionAsync(before, ArtifactState.Ready, default));
+        var after = await db.Artifacts.AsNoTracking().SingleAsync();
+        Assert.Equal(before.State, after.State);
+        Assert.Equal(before.Version, after.Version);
+    }
+
     [Fact]
     public async Task OnlyTheActiveUploadingCoordinatorCanCheckAndRetry()
     {

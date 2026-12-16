@@ -28,14 +28,19 @@ public sealed class TransitionService(
         await access.RequireTeacherAsync(cycle.CourseId, ct);
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycleId, ct);
-        var issues = action switch
+        var (issues, next) = action switch
         {
-            Transition.Start => CycleReadiness.Inspect(cycle, entries, roster, clock.GetUtcNow()).ToArray(),
-            Transition.OpenReview => await ReviewReadiness.InspectAsync(cycle, entries, roster, store, ct),
+            Transition.Start => (CycleReadiness.Inspect(cycle, entries, roster, clock.GetUtcNow()).ToArray(),
+                AllowedAction.Start),
+            Transition.OpenReview => (await ReviewReadiness.InspectAsync(cycle, entries, roster, store, ct),
+                AllowedAction.OpenReview),
+            Transition.OpenRework or Transition.Close =>
+                (await CompletionReadiness.InspectAsync(cycle, entries, action, store, ct),
+                    action == Transition.OpenRework ? AllowedAction.OpenRework : AllowedAction.Close),
             _ => throw DomainException.Invalid(new() { ["action"] = ["Укажите доступный переход."] })
         };
-        var next = action == Transition.Start ? AllowedAction.Start : AllowedAction.OpenReview;
-        var counts = new Counts(entries.Length, entries.Count(e => e.Versions.Count > 0));
+        var counts = new Counts(entries.Length, entries.Count(e => e.Versions.Count > 0),
+            entries.Count(e => e.CurrentCompletion() != null));
         return new Readiness(cycle.ToRef(), action, issues.Length == 0, issues, counts,
             [], issues.Length == 0 ? [next] : []);
     }
@@ -57,6 +62,47 @@ public sealed class TransitionService(
         cycle.State = CycleState.Submission;
         audit.Record(cycle.CourseId, teacher.UserId, "cycle", cycle.Id, "start",
             new { cycle.Version, teams = entries.Length }, fromState: "draft", toState: "submission");
+        await unitOfWork.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
+        return cycle.ToOverview(summaries, teacher);
+    }
+
+    public Task<Cycle> OpenReworkAsync(Guid cycleId, OpenReworkInput input, CancellationToken ct) =>
+        AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.OpenRework, ct);
+
+    public Task<Cycle> CloseAsync(Guid cycleId, CloseInput input, CancellationToken ct) =>
+        AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.Close, ct);
+
+    private async Task<Cycle> AdvanceAfterReviewsAsync(Guid cycleId, int expectedVersion, Transition action,
+        CancellationToken ct)
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        var cycle = await unitOfWork.ReviewCycles.FindWithDetailsForUpdateAsync(cycleId, ct)
+            ?? throw DomainException.NotFound();
+        var teacher = await access.RequireTeacherAsync(cycle.CourseId, ct);
+        cycle.Advance(expectedVersion);
+
+        var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycleId, ct);
+        var blockers = await CompletionReadiness.InspectAsync(cycle, entries, action, store, ct);
+        if (blockers.Length != 0)
+            throw new TransitionBlockedException(blockers, "Устраните препятствия для перехода.");
+
+        if (action == Transition.OpenRework)
+        {
+            cycle.State = CycleState.Rework;
+            audit.Record(cycle.CourseId, teacher.UserId, "cycle", cycle.Id, "openRework",
+                new { cycle.Version, reviewsCompleted = entries.Length }, fromState: "review", toState: "rework");
+        }
+        else
+        {
+            cycle.State = CycleState.Completed;
+            cycle.ClosedAt = clock.GetUtcNow();
+            audit.Record(cycle.CourseId, teacher.UserId, "cycle", cycle.Id, "close",
+                new { cycle.Version, cycle.ClosedAt, reviewsCompleted = entries.Length },
+                fromState: "rework", toState: "completed");
+        }
+        var roster = await directory.LoadAsync(cycle.CourseId, ct);
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();

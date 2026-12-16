@@ -11,4 +11,5 @@ public class ReviewerAssignment : IEntity
     public DateTimeOffset AssignedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
     public required string Reason { get; set; }
+    public ReviewCompletion? Completion { get; set; }
 }

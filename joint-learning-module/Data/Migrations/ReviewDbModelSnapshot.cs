@@ -290,6 +290,43 @@ namespace Data.Migrations
                     b.ToTable("course_memberships");
                 });
 
+            modelBuilder.Entity("Models.Entities.ReviewCompletion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<bool>("NoRemarks")
+                        .HasColumnType("boolean")
+                        .HasColumnName("no_remarks");
+
+                    b.Property<Guid>("ReviewEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_entry_id");
+
+                    b.Property<Guid>("ReviewerAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_assignment_id");
+
+                    b.Property<Guid>("WorkVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_version_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewerAssignmentId", "ReviewEntryId")
+                        .IsUnique();
+
+                    b.HasIndex("WorkVersionId", "ReviewEntryId");
+
+                    b.ToTable("review_completions");
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewCriterion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -680,6 +717,23 @@ namespace Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Models.Entities.ReviewCompletion", b =>
+                {
+                    b.HasOne("Models.Entities.ReviewerAssignment", null)
+                        .WithOne("Completion")
+                        .HasForeignKey("Models.Entities.ReviewCompletion", "ReviewerAssignmentId", "ReviewEntryId")
+                        .HasPrincipalKey("Models.Entities.ReviewerAssignment", "Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.WorkVersion", null)
+                        .WithMany()
+                        .HasForeignKey("WorkVersionId", "ReviewEntryId")
+                        .HasPrincipalKey("Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewCriterion", b =>
                 {
                     b.HasOne("Models.Entities.ReviewCycle", null)
@@ -831,6 +885,11 @@ namespace Data.Migrations
                     b.Navigation("Assignments");
 
                     b.Navigation("Versions");
+                });
+
+            modelBuilder.Entity("Models.Entities.ReviewerAssignment", b =>
+                {
+                    b.Navigation("Completion");
                 });
 #pragma warning restore 612, 618
         }

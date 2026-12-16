@@ -22,7 +22,7 @@ public class TransitionTests
         var check = await (await client.GetAsync($"{url}/readiness?action=start")).ReadAsync<Readiness>();
         Assert.False(check.CanProceed);
         Assert.Equal(5, check.Blockers.Length);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{url}/readiness?action=close")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"{url}/readiness?action=unknown")).StatusCode);
         var blocked = await (await client.PostAsJsonAsync($"{url}/start", new StartInput(1)))
             .ReadAsync<JsonElement>(HttpStatusCode.Conflict);
         Assert.Equal("TRANSITION_BLOCKED", blocked.GetProperty("code").GetString());

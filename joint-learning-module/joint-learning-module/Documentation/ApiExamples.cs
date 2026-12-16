@@ -71,6 +71,7 @@ internal static class ApiExamples
             Version = 5,
             Counts = new Counts(2, 2),
             NextDueAt = deadlines.ReviewDueAt,
+            AllowedActions = [AllowedAction.CheckReadiness],
             Entries = started.Entries.Select((entry, index) => entry with
             {
                 Version = 3,
@@ -79,6 +80,47 @@ internal static class ApiExamples
                 ReviewState = ReviewState.Open,
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
             }).ToArray()
+        };
+
+        var assigned = review.Entries[0] with
+        {
+            Roles = [Role.Reviewer],
+            AssignmentReason = null,
+            AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf,
+                AllowedAction.ViewReview, AllowedAction.CompleteReview]
+        };
+        var card = new Application.DTO.Entries.Review(assigned, new CycleRef(CycleId, review.State, review.Version),
+            deadlines, review.Criteria, submitted.Versions[0] with { IsReviewVersion = true }, [], null, null);
+        var completed = card with
+        {
+            Entry = assigned with
+            {
+                Version = 4,
+                ReviewState = ReviewState.CompletedWithoutRemarks,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ViewReview]
+            },
+            CompletedAt = due.AddDays(1),
+            NoRemarks = true
+        };
+        var rework = review with
+        {
+            Version = 6,
+            State = CycleState.Rework,
+            Counts = new Counts(2, 2, 2),
+            Entries = review.Entries.Select(e => e with
+            {
+                Version = 4,
+                ReviewState = ReviewState.CompletedWithoutRemarks
+            }).ToArray(),
+            NextDueAt = deadlines.ReworkDueAt,
+            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ViewResult]
+        };
+        var closed = rework with
+        {
+            Version = 7,
+            State = CycleState.Completed,
+            NextDueAt = null,
+            AllowedActions = [AllowedAction.ViewResult]
         };
 
         return new Dictionary<string, OperationExample>
@@ -104,6 +146,12 @@ internal static class ApiExamples
                 new Counts(2), [], [AllowedAction.Start])),
             ["startCycle"] = new(started with { AllowedActions = [AllowedAction.CheckReadiness] }, new StartInput(3)),
             ["openReview"] = new(review, new OpenReviewInput(4)),
+            ["getReview"] = new(card),
+            ["completeReview"] = new(completed, new CompleteReviewInput(assigned.Version)),
+            ["openRework"] = new(rework, new OpenReworkInput(review.Version)),
+            ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
+            ["getCycleResult"] = new(new CycleResult(new CycleRef(CycleId, closed.State, closed.Version),
+                assignment, closed.Counts, closed.Entries, [], due.AddDays(4), [])),
             ["getEntry"] = new(submitted),
             ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
             ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
@@ -122,13 +170,13 @@ internal static class ApiExamples
             "getAssignment" => "assignmentId",
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
-            "startCycle" or "openReview" => "expectedVersion",
-            "getEntry" => "entryId",
+            "startCycle" or "openReview" or "completeReview" or "openRework" or "closeCycle" => "expectedVersion",
+            "getEntry" or "getReview" => "entryId",
             "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",
             "uploadArtifact" => "file",
-            "getSettings" or "getCycle" => "cycleId",
+            "getSettings" or "getCycle" or "getCycleResult" => "cycleId",
             _ => "body"
         };
         return new ApiError("VALIDATION_ERROR", "Проверьте значения полей.", "0HNC:0001")

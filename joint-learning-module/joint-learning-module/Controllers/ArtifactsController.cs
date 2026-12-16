@@ -27,6 +27,6 @@ public sealed class ArtifactsController(IArtifactService artifacts) : Controller
 
     [HttpGet("~/api/v1/artifacts/{artifactId}", Name = "getArtifact")]
     [EndpointSummary("Проверить загруженный PDF")]
-    [EndpointDescription("Только загрузивший файл координатор. Передайте id из uploadArtifact. Запрос запускает локальную проверку. При failed повторите запрос, при quarantined загрузите другой PDF. Сдать можно только ready.")]
+    [EndpointDescription("Только загрузивший файл координатор. Передайте id из uploadArtifact. До закрытия цикла запрос запускает локальную проверку. При failed повторите запрос, при quarantined загрузите другой PDF. Сдать можно только ready. После закрытия доступно только чтение сохранённого статуса.")]
     public Task<ArtifactInfo> Get(Guid artifactId, CancellationToken ct) => artifacts.GetAsync(artifactId, ct);
 }

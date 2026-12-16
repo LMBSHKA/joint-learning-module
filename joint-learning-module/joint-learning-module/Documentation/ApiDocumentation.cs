@@ -38,7 +38,7 @@ internal static class ApiDocumentation
         if (type == typeof(EntryInput) && schema.Properties?["reason"] is OpenApiSchema reason)
             reason.MaxLength = 2000;
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для сдачи используйте entry.version, для перехода — cycle.version. При конфликте перечитайте объект.";
+            schema.Description = "Для сдачи и завершения рецензии используйте entry.version, для перехода — cycle.version. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -47,7 +47,7 @@ internal static class ApiDocumentation
     {
         var json = context.ApplicationServices.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;
         document.Info.Title = "Рецензия и доработка";
-        document.Info.Description = "В примерах показан сценарий от задания 03 до открытия рецензирования. " +
+        document.Info.Description = "В примерах показан сценарий от задания 03 до итогов цикла без замечаний. " +
             "При выполнении замените условные ID, даты и версии значениями из ваших данных.";
         var schema = await context.GetOrCreateSchemaAsync(typeof(ApiError), cancellationToken: cancellationToken);
         // Use the same nullable Issue fields for readiness and transition failures.
@@ -151,6 +151,23 @@ internal static class ApiDocumentation
             case "updateSettings":
             case "replaceEntries":
                 Add("409", stale, blocked);
+                break;
+            case "completeReview":
+                Add("409", stale with { Message = "Обновите данные работы." }, blocked,
+                    new ApiError("DEADLINE_EXPIRED", "Срок рецензирования истёк.", "0HNC:0001"));
+                break;
+            case "openRework":
+            case "closeCycle":
+                Add("409", stale, blocked with
+                {
+                    Message = "Устраните препятствия для перехода.",
+                    Blockers = [new Issue("MISSING_REVIEW", "Рецензент ещё не завершил проверку.", null,
+                        IssueTarget.Review, Guid.Parse("00000000-0000-4000-8000-000000000014"),
+                        new TeamInfo(Guid.Parse("00000000-0000-4000-8000-000000000006"), "Вектор"))]
+                });
+                break;
+            case "getCycleResult":
+                Add("409", blocked);
                 break;
             case "openReview":
                 Add("409", stale, blocked with

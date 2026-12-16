@@ -57,6 +57,16 @@ internal static class Workflow
             new StartInput(draft.Cycle.Version))).ReadAsync<Cycle>();
     }
 
+    internal static async Task<Cycle> OpenReviewAsync(this ApiHost api, TestDatabase database)
+    {
+        var started = await api.SignIn("teacher").StartAsync(database);
+        foreach (var entry in started.Entries)
+            await api.SignIn(entry.Team.Name == "Орбита" ? "mila" : "ivan").HandInAsync(entry);
+
+        return await (await api.SignIn("teacher").PostAsJsonAsync($"{Cycle(started.Id)}/open-review",
+            new OpenReviewInput(started.Version))).ReadAsync<Cycle>();
+    }
+
     internal static async Task<Settings> CreateAsync(this HttpClient client, SettingsInput? input = null) =>
         await (await client.PostAsJsonAsync(Create, input ?? Input())).ReadAsync<Settings>(HttpStatusCode.Created);
 }

@@ -90,7 +90,7 @@ public sealed class ArtifactService(
 
     public async Task<ArtifactInfo> GetAsync(Guid artifactId, CancellationToken ct)
     {
-        var artifact = await unitOfWork.Artifacts.FindForUpdateAsync(artifactId, ct);
+        var artifact = await unitOfWork.Artifacts.GetByIdAsync(artifactId, ct);
         if (artifact == null || artifact.OwnerId != access.Current.Id || artifact.DeletedAt != null)
             throw DomainException.NotFound();
         var (entry, _) = await RequireOwnerAsync(artifact.ReviewEntryId, ct);
@@ -98,18 +98,15 @@ public sealed class ArtifactService(
             throw DomainException.NotFound();
 
         // A status request also resumes an interrupted or temporarily failed check.
-        if (artifact.State is ArtifactState.Checking or ArtifactState.Failed)
+        if (entry.Cycle.ClosedAt == null && artifact.State is ArtifactState.Checking or ArtifactState.Failed)
         {
             var result = await inspector.InspectAsync(artifact, ct);
             if (result != artifact.State)
             {
-                artifact.State = result;
-                artifact.Version++;
-                try
-                {
-                    await unitOfWork.SaveChangesAsync(ct);
-                }
-                catch (DomainException error) when (error.Code == "VERSION_CONFLICT")
+                // The cycle may have closed while the PDF was being inspected.
+                if (await unitOfWork.Artifacts.TrySaveInspectionAsync(artifact, result, ct))
+                    artifact.State = result;
+                else
                 {
                     artifact = await unitOfWork.Artifacts.GetByIdAsync(artifactId, ct)
                         ?? throw DomainException.NotFound();

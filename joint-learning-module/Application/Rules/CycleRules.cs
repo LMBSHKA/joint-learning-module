@@ -1,4 +1,5 @@
 using Application.Enums;
+using Application.Extensions;
 using Application.Teams;
 using Models.Entities;
 using Models.Enums;
@@ -12,6 +13,7 @@ internal static class CycleRules
         {
             CycleState.Submission => cycle.SubmissionDueAt,
             CycleState.Review => cycle.ReviewDueAt,
+            CycleState.Rework => cycle.ReworkDueAt,
             _ => null
         };
 
@@ -20,7 +22,9 @@ internal static class CycleRules
         {
             (CourseRole.Teacher, null, CycleState.Draft) =>
                 [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness],
-            (CourseRole.Teacher, null, CycleState.Submission) => [AllowedAction.CheckReadiness],
+            (CourseRole.Teacher, null, CycleState.Submission or CycleState.Review) => [AllowedAction.CheckReadiness],
+            (CourseRole.Teacher, null, CycleState.Rework) => [AllowedAction.CheckReadiness, AllowedAction.ViewResult],
+            (_, _, CycleState.Completed) => [AllowedAction.ViewResult],
             _ => []
         };
 
@@ -38,6 +42,14 @@ internal static class CycleRules
             return [Role.Reviewer];
         return [];
     }
+
+    internal static bool CanViewReview(Role[] roles, CycleState state, Guid? reviewVersionId) =>
+        roles.Contains(Role.Reviewer) && state is CycleState.Review or CycleState.Rework or CycleState.Completed
+            && reviewVersionId.HasValue;
+
+    internal static bool CanCompleteReview(ReviewCycle cycle, ReviewEntry entry) =>
+        cycle.State == CycleState.Review && cycle.Course.ClosedAt == null && entry.ReviewVersionId.HasValue
+            && entry.ActiveAssignment() is { Completion: null };
 
     internal static bool CanViewEntry(Role[] roles, CycleState state, Guid? reviewVersionId) =>
         roles.Contains(Role.Teacher) || roles.Contains(Role.Member) ||

@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(17, operations.Count);
+        Assert.Equal(22, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -53,6 +53,20 @@ public class ApiExamplesTests
         Assert.NotEmpty(blocked.GetProperty("blockers").EnumerateArray());
         var expired = Conflict(operations["uploadArtifact"], "DEADLINE_EXPIRED");
         Assert.Equal("DEADLINE_EXPIRED", expired.GetProperty("code").GetString());
+
+        var review = Response(operations["getReview"], "200").GetProperty("example");
+        Assert.True(review.GetProperty("reviewVersion").GetProperty("isReviewVersion").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, review.GetProperty("noRemarks").ValueKind);
+        var completed = Response(operations["completeReview"], "200").GetProperty("example");
+        Assert.True(completed.GetProperty("noRemarks").GetBoolean());
+        foreach (var name in new[] { "openRework", "closeCycle" })
+        {
+            var issue = Conflict(operations[name], "TRANSITION_BLOCKED").GetProperty("blockers")[0];
+            Assert.Equal("MISSING_REVIEW", issue.GetProperty("code").GetString());
+        }
+        var result = Response(operations["getCycleResult"], "200").GetProperty("example").Deserialize<CycleResult>(Workflow.Json)!;
+        Assert.Equal(CycleState.Completed, result.Cycle.State);
+        Assert.Equal(new Counts(2, 2, 2), result.Counts);
     }
 
     [Fact]

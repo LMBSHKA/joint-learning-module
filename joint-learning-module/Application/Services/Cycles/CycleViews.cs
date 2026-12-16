@@ -42,8 +42,19 @@ public sealed class CycleViews(
             if (upload && hasReadyUpload)
                 actions.Add(AllowedAction.SubmitVersion);
         }
-        var reviewState = cycle.State == CycleState.Review && entry.ReviewVersionId.HasValue
-            ? ReviewState.Open : ReviewState.NotStarted;
+        if (CycleRules.CanViewReview(roles, cycle.State, entry.ReviewVersionId))
+        {
+            actions.Add(AllowedAction.ViewReview);
+            if (CycleRules.CanCompleteReview(cycle, entry) && clock.GetUtcNow() < cycle.ReviewDueAt)
+                actions.Add(AllowedAction.CompleteReview);
+        }
+        var reviewState = entry.CurrentCompletion() switch
+        {
+            { NoRemarks: true } => ReviewState.CompletedWithoutRemarks,
+            { } => ReviewState.Completed,
+            null when entry.ReviewVersionId.HasValue => ReviewState.Open,
+            _ => ReviewState.NotStarted
+        };
         var assignment = entry.ActiveAssignment();
         var reviewer = assignment?.Reviewer;
         return new EntrySummary(entry.Id, entry.Version, new TeamInfo(entry.TeamId, entry.Team.Name),

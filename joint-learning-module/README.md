@@ -54,6 +54,12 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 9. Когда `canProceed` равно `true`, передайте `cycle.version` в поле `expectedVersion` запроса `POST /api/v1/cycles/{cycleId}/open-review`. Этап изменится на `review`. У каждой работы появится `reviewVersionId`, а у исходного PDF — `isReviewVersion: true`. Теперь назначенный рецензент может открыть работу и файл через запросы из пункта 7.
 
+10. Войдите под учётной записью назначенного рецензента. В обзоре цикла найдите работу с действием `completeReview` и откройте `GET /api/v1/entries/{entryId}/review`. Сверьте PDF по `reviewVersion.id` с критериями `criteria`. Для рецензии без замечаний передайте `entry.version` в поле `expectedVersion` запроса `POST /api/v1/entries/{entryId}/review/complete` до срока рецензирования. Проверьте `noRemarks: true` и `completedAt`. Повторите проверку под учётной записью второго рецензента.
+
+11. От имени преподавателя вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=openRework`. Пока хотя бы одна рецензия не завершена, в `blockers` будет `MISSING_REVIEW`. При `canProceed: true` передайте `cycle.version` в поле `expectedVersion` запроса `POST /api/v1/cycles/{cycleId}/open-rework`.
+
+12. На этапе доработки преподаватель видит предварительную сводку в `GET /api/v1/cycles/{cycleId}/result`. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=close`. Используйте полученную `cycle.version` как `expectedVersion` в `POST /api/v1/cycles/{cycleId}/close`. Повторите запрос сводки. После закрытия заполнено `closedAt`, участникам доступны итоги по видимым им работам. При двух рецензиях без замечаний у преподавателя `counts.reviewsCompleted` равно 2, `counts.remarks` равно 0.
+
 ## Структура решения
 
 | Проект | Где искать код |

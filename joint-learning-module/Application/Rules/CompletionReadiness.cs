@@ -1,0 +1,39 @@
+using Application.DTO.Cycles;
+using Application.DTO.Teams;
+using Application.Enums;
+using Application.Extensions;
+using Application.Interfaces.Storage;
+using Models.Entities;
+using Models.Enums;
+
+namespace Application.Rules;
+
+internal static class CompletionReadiness
+{
+    internal static async Task<Issue[]> InspectAsync(ReviewCycle cycle, ReviewEntry[] entries, Transition action,
+        IPdfStore store, CancellationToken ct)
+    {
+        var requiredState = action == Transition.OpenRework ? CycleState.Review : CycleState.Rework;
+        if (cycle.State != requiredState || cycle.Course.ClosedAt != null)
+            return [new("INVALID_STATE", "Переход недоступен на текущем этапе или курс закрыт.", null)];
+        if (entries.Length == 0)
+            return [new("MISSING_TEAMS", "В цикле нет работ.", "entries")];
+
+        var blockers = new List<Issue>();
+        foreach (var entry in entries)
+        {
+            var team = new TeamInfo(entry.TeamId, entry.Team.Name);
+            var pinned = entry.Versions.SingleOrDefault(v => v.Id == entry.ReviewVersionId);
+            if (pinned == null)
+                blockers.Add(new("MISSING_WORK", "Нет закреплённой версии работы.", null,
+                    IssueTarget.Work, entry.Id, team));
+            else if (action == Transition.Close &&
+                await ReviewReadiness.CheckFileAsync(cycle, pinned, team, store, ct) is { } issue)
+                blockers.Add(issue);
+            if (entry.CurrentCompletion() == null)
+                blockers.Add(new("MISSING_REVIEW", "Рецензент ещё не завершил проверку.", null,
+                    IssueTarget.Review, entry.Id, team));
+        }
+        return blockers.ToArray();
+    }
+}

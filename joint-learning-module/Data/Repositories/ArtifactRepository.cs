@@ -11,4 +11,10 @@ internal sealed class ArtifactRepository(ReviewDb db) : Repository<Artifact>(db)
         ReadOnly.Where(a => a.OwnerId == ownerId && a.DeletedAt == null && a.State == ArtifactState.Ready
                 && Db.ReviewEntries.Any(e => e.Id == a.ReviewEntryId && e.CycleId == cycleId && e.CoordinatorId == ownerId))
             .Select(a => a.ReviewEntryId).Distinct().ToHashSetAsync(ct);
+
+    public async Task<bool> TrySaveInspectionAsync(Artifact artifact, ArtifactState result, CancellationToken ct) =>
+        await Entities.Where(a => a.Id == artifact.Id && a.Version == artifact.Version && a.DeletedAt == null
+                && Db.ReviewEntries.Any(e => e.Id == a.ReviewEntryId && e.Cycle.ClosedAt == null))
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.State, result)
+                .SetProperty(a => a.Version, a => a.Version + 1), ct) == 1;
 }

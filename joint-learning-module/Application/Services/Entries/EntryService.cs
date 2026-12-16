@@ -1,4 +1,3 @@
-using Application.DTO.Courses;
 using Application.DTO.Entries;
 using Application.Enums;
 using Application.Exceptions;
@@ -140,9 +139,7 @@ public sealed class EntryService(
         var (entry, roster, roles) = await RequireVisibleAsync(entryId, ct);
         var cycle = entry.Cycle;
         var versions = entry.Versions.OrderByDescending(v => v.Number)
-            .Select(v => new WorkVersionInfo(v.Id, v.Number, v.Artifact.Filename, v.Artifact.SizeBytes,
-                v.Artifact.MediaType, v.SubmittedAt, new UserInfo(v.AuthorId, v.Author.DisplayName),
-                v.Id == entry.ReviewVersionId)).ToArray();
+            .Select(v => v.ToInfo(entry.ReviewVersionId)).ToArray();
         var hasReadyUpload = cycle.State == CycleState.Submission && roles.Contains(Role.Coordinator)
             && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
         return new Entry(views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(),

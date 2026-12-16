@@ -1,4 +1,5 @@
 using Application.DTO.Cycles;
+using Application.Enums;
 using Application.Rules;
 using Models.Entities;
 using Models.Enums;
@@ -23,6 +24,7 @@ internal static class CycleMapping
     internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member) =>
         new(cycle.Id, cycle.State, cycle.Version, cycle.Course.ToInfo(), cycle.Assignment.ToRef(),
             cycle.ToDeadlines(), cycle.ToCriteria(), entries,
-            new Counts(entries.Length, entries.Count(e => e.LatestVersionNumber.HasValue)),
+            new Counts(entries.Length, entries.Count(e => e.LatestVersionNumber.HasValue),
+                entries.Count(e => e.ReviewState is ReviewState.Completed or ReviewState.CompletedWithoutRemarks)),
             CycleRules.NextDueAt(cycle), CycleRules.Actions(cycle.State, member.Course, member.Role));
 }

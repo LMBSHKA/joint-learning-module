@@ -4,6 +4,7 @@ using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Mapping;
 using Application.Rules;
+using Models.Entities;
 using Models.Enums;
 using Models.Exceptions;
 
@@ -45,8 +46,26 @@ public sealed class CycleQueries(
         var cycle = await unitOfWork.ReviewCycles.FindWithDetailsAsync(cycleId, ct)
             ?? throw DomainException.NotFound();
         var member = await access.RequireAsync(cycle.CourseId, ct);
+        return await OverviewAsync(cycle, member, ct);
+    }
+
+    public async Task<CycleResult> ResultAsync(Guid cycleId, CancellationToken ct)
+    {
+        var cycle = await unitOfWork.ReviewCycles.FindWithDetailsAsync(cycleId, ct)
+            ?? throw DomainException.NotFound();
+        var member = await access.RequireAsync(cycle.CourseId, ct);
+        var overview = await OverviewAsync(cycle, member, ct);
+        if (!overview.AllowedActions.Contains(AllowedAction.ViewResult))
+            throw DomainException.Blocked();
+
+        return new CycleResult(cycle.ToRef(), overview.Assignment, overview.Counts, overview.Entries, [],
+            cycle.ClosedAt, overview.AllowedActions.Where(a => a != AllowedAction.ViewResult).ToArray());
+    }
+
+    private async Task<Cycle> OverviewAsync(ReviewCycle cycle, CourseMembership member, CancellationToken ct)
+    {
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
-        var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycleId, ct);
+        var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycle.Id, ct);
         var ready = cycle.State == CycleState.Submission && member.Role == CourseRole.Student
             ? await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, member.UserId, ct)
             : [];

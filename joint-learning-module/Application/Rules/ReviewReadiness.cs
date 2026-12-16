@@ -35,14 +35,22 @@ internal static class ReviewReadiness
                 continue;
             }
 
-            var artifact = original.Artifact;
-            if (artifact.CourseId != cycle.CourseId || artifact.ReviewEntryId != entry.Id ||
-                artifact.State != ArtifactState.Ready || artifact.DeletedAt != null ||
-                !await CanReadAsync(artifact, store, ct))
-                blockers.Add(new("FILE_NOT_READY", "Сданный PDF недоступен для проверки.",
-                    null, IssueTarget.Work, entry.Id, team));
+            if (await CheckFileAsync(cycle, original, team, store, ct) is { } issue)
+                blockers.Add(issue);
         }
         return blockers.ToArray();
+    }
+
+    internal static async Task<Issue?> CheckFileAsync(ReviewCycle cycle, WorkVersion version, TeamInfo team,
+        IPdfStore store, CancellationToken ct)
+    {
+        var artifact = version.Artifact;
+        if (artifact.CourseId != cycle.CourseId || artifact.ReviewEntryId != version.ReviewEntryId ||
+            artifact.State != ArtifactState.Ready || artifact.DeletedAt != null ||
+            !await CanReadAsync(artifact, store, ct))
+            return new("FILE_NOT_READY", "Сданный PDF недоступен для проверки.",
+                null, IssueTarget.Work, version.ReviewEntryId, team);
+        return null;
     }
 
     private static async Task<bool> CanReadAsync(Artifact artifact, IPdfStore store, CancellationToken ct)
