@@ -60,6 +60,12 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 12. На этапе доработки преподаватель видит предварительную сводку в `GET /api/v1/cycles/{cycleId}/result`. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=close`. Используйте полученную `cycle.version` как `expectedVersion` в `POST /api/v1/cycles/{cycleId}/close`. Повторите запрос сводки. После закрытия заполнено `closedAt`, участникам доступны итоги по видимым им работам. При двух рецензиях без замечаний у преподавателя `counts.reviewsCompleted` равно 2, `counts.remarks` равно 0.
 
+### Публикация замечания
+
+Если при проверке в пункте 10 обнаружена проблема, до завершения рецензии вызовите `POST /api/v1/entries/{entryId}/remarks` от имени рецензента. В `Idempotency-Key` отправьте новый UUID. Возьмите `entry.version` и `criteria[].id` из рецензии, заполните `expectedVersion`, `criterionId`, `problem` и `justification`. При потере ответа повторите запрос с тем же ключом и телом. Для следующего замечания используйте новый ключ и обновлённую версию работы.
+
+Команда сразу увидит замечание в `remarks` карточки работы. Его текст и обоснование доступны по `GET /api/v1/remarks/{remarkId}`. Для завершения проверки передайте текущую `entry.version`. Сервер подсчитает замечания и установит `noRemarks` в ответе. После завершения рецензий доработку можно открыть, но каждое незакрытое замечание вернётся в `readiness?action=close` как `OPEN_REMARK` и заблокирует закрытие.
+
 ## Структура решения
 
 | Проект | Где искать код |

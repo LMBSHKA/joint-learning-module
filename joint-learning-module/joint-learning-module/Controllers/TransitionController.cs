@@ -36,7 +36,7 @@ public sealed class TransitionController(ITransitionService transitions) : Contr
 
     [HttpPost("close", Name = "closeCycle")]
     [EndpointSummary("Завершить цикл")]
-    [EndpointDescription("Преподаватель на этапе rework. Передайте expectedVersion из cycle.version проверки готовности close. Сервер повторно проверит работы и рецензии, сохранит время закрытия и запретит изменения. Если закреплённый PDF недоступен или повреждён, вернётся 409 с FILE_NOT_READY в blockers.")]
+    [EndpointDescription("Преподаватель на этапе rework. Передайте expectedVersion из cycle.version проверки готовности close. Сервер повторно проверит работы, рецензии и замечания. Повреждённый или недоступный PDF и открытые замечания блокируют закрытие. При 409 ищите FILE_NOT_READY или OPEN_REMARK в blockers.")]
     public Task<Cycle> Close(Guid cycleId, CloseInput input, CancellationToken ct) =>
         transitions.CloseAsync(cycleId, input, ct);
 }

@@ -33,6 +33,10 @@ internal static class CompletionReadiness
             if (entry.CurrentCompletion() == null)
                 blockers.Add(new("MISSING_REVIEW", "Рецензент ещё не завершил проверку.", null,
                     IssueTarget.Review, entry.Id, team));
+            if (action == Transition.Close)
+                foreach (var remark in entry.Remarks.Where(r => r.IsOpen()).OrderBy(r => r.PublishedAt).ThenBy(r => r.Id))
+                    blockers.Add(new("OPEN_REMARK", "Замечание ещё не закрыто.", null,
+                        IssueTarget.Remark, remark.Id, team));
         }
         return blockers.ToArray();
     }

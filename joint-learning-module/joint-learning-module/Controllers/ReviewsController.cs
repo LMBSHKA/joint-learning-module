@@ -15,8 +15,8 @@ public sealed class ReviewsController(IReviewService reviews) : ControllerBase
     public Task<ReviewCard> Get(Guid entryId, CancellationToken ct) => reviews.GetAsync(entryId, ct);
 
     [HttpPost("complete", Name = "completeReview")]
-    [EndpointSummary("Завершить рецензию без замечаний")]
-    [EndpointDescription("Назначенный рецензент до срока рецензирования на этапе review. Передайте expectedVersion из entry.version рецензии. Сервер сохранит noRemarks=true. Повторный запрос вернёт 409.")]
+    [EndpointSummary("Завершить рецензию")]
+    [EndpointDescription("Назначенный рецензент до срока рецензирования на этапе review. Передайте expectedVersion из entry.version рецензии. Сервер определит noRemarks по фактическому числу замечаний. Если передать противоречивое значение noRemarks, вернётся 400. Повторный запрос вернёт 409.")]
     public Task<ReviewCard> Complete(Guid entryId, CompleteReviewInput input, CancellationToken ct) =>
         reviews.CompleteAsync(entryId, input, ct);
 }

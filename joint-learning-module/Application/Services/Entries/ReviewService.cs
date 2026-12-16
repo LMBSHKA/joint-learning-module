@@ -27,12 +27,11 @@ public sealed class ReviewService(
         var visible = await RequireReviewerAsync(entryId, forUpdate: true, ct);
         var entry = visible.Entry;
         var cycle = entry.Cycle;
-        entry.Advance(input.ExpectedVersion);
-        if (!CycleRules.CanCompleteReview(cycle, entry))
-            throw DomainException.Blocked();
         var now = clock.GetUtcNow();
-        if (now >= cycle.ReviewDueAt)
-            throw new DomainException("DEADLINE_EXPIRED", "Срок рецензирования истёк.");
+        CycleRules.AdvanceReview(entry, input.ExpectedVersion, now);
+        var noRemarks = entry.Remarks.Count == 0;
+        if (input.NoRemarks.HasValue && input.NoRemarks != noRemarks)
+            throw DomainException.Invalid(new() { ["noRemarks"] = ["Признак не соответствует числу замечаний."] });
 
         var assignment = entry.ActiveAssignment()!;
         var completion = new ReviewCompletion
@@ -40,13 +39,15 @@ public sealed class ReviewService(
             ReviewerAssignmentId = assignment.Id,
             ReviewEntryId = entry.Id,
             WorkVersionId = entry.ReviewVersionId!.Value,
-            NoRemarks = true,
+            NoRemarks = noRemarks,
+            RemarkCount = entry.Remarks.Count,
             CompletedAt = now
         };
         assignment.Completion = completion;
         audit.Record(cycle.CourseId, access.Current.Id, "entry", entry.Id, "completeReview",
-            new { completion.ReviewerAssignmentId, completion.WorkVersionId, completion.NoRemarks, completion.CompletedAt },
-            fromState: "open", toState: "completedWithoutRemarks");
+            new { completion.ReviewerAssignmentId, completion.WorkVersionId, completion.NoRemarks,
+                completion.RemarkCount, completion.CompletedAt },
+            fromState: "open", toState: noRemarks ? "completedWithoutRemarks" : "completed");
         try
         {
             await unitOfWork.SaveChangesAsync(ct);
@@ -82,6 +83,7 @@ public sealed class ReviewService(
         var version = entry.Versions.Single(v => v.Id == entry.ReviewVersionId);
         var completion = entry.CurrentCompletion();
         return new Review(views.Summary(entry, roster, roles, cycle), cycle.ToRef(), cycle.ToDeadlines(),
-            cycle.ToCriteria(), version.ToInfo(entry.ReviewVersionId), [], completion?.CompletedAt, completion?.NoRemarks);
+            cycle.ToCriteria(), version.ToInfo(entry.ReviewVersionId), entry.ToRemarks(),
+            completion?.CompletedAt, completion?.NoRemarks);
     }
 }

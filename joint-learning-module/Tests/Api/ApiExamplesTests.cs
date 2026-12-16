@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(22, operations.Count);
+        Assert.Equal(24, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -67,6 +67,15 @@ public class ApiExamplesTests
         var result = Response(operations["getCycleResult"], "200").GetProperty("example").Deserialize<CycleResult>(Workflow.Json)!;
         Assert.Equal(CycleState.Completed, result.Cycle.State);
         Assert.Equal(new Counts(2, 2, 2), result.Counts);
+        var publish = operations["publishRemark"];
+        var key = publish.GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("in").GetString() == "header");
+        Assert.True(key.GetProperty("required").GetBoolean());
+        Assert.Equal("Idempotency-Key", key.GetProperty("name").GetString());
+        Assert.Equal("IDEMPOTENCY_CONFLICT", Conflict(publish, "IDEMPOTENCY_CONFLICT").GetProperty("code").GetString());
+        var remark = Response(publish, "201").GetProperty("example").GetProperty("remark");
+        var blocker = Conflict(operations["closeCycle"], "TRANSITION_BLOCKED").GetProperty("blockers")[1];
+        Assert.Equal("OPEN_REMARK", blocker.GetProperty("code").GetString());
+        Assert.Equal(remark.GetProperty("id").GetGuid(), blocker.GetProperty("targetId").GetGuid());
     }
 
     [Fact]

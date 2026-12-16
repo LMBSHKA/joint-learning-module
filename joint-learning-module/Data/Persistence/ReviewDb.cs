@@ -21,6 +21,7 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<ReviewEntry> ReviewEntries => Set<ReviewEntry>();
     public DbSet<ReviewerAssignment> ReviewerAssignments => Set<ReviewerAssignment>();
     public DbSet<ReviewCompletion> ReviewCompletions => Set<ReviewCompletion>();
+    public DbSet<Remark> Remarks => Set<Remark>();
 
     public DbSet<WorkVersion> WorkVersions => Set<WorkVersion>();
     public DbSet<Artifact> Artifacts => Set<Artifact>();
@@ -90,6 +91,23 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
             .HasPrincipalKey<ReviewerAssignment>(a => new { a.Id, a.ReviewEntryId });
         completions.HasOne<WorkVersion>().WithMany()
             .HasForeignKey(x => new { x.WorkVersionId, x.ReviewEntryId })
+            .HasPrincipalKey(v => new { v.Id, v.ReviewEntryId });
+
+        var remarks = model.Entity<Remark>();
+        remarks.Property(r => r.State).HasConversion<string>();
+        remarks.Property(r => r.Version).IsConcurrencyToken();
+        remarks.HasIndex(r => new { r.AuthorId, r.IdempotencyKey }).IsUnique();
+        remarks.HasOne<ReviewEntry>().WithMany(e => e.Remarks)
+            .HasForeignKey(r => new { r.ReviewEntryId, r.CycleId })
+            .HasPrincipalKey(e => new { e.Id, e.CycleId });
+        remarks.HasOne(r => r.Criterion).WithMany()
+            .HasForeignKey(r => new { r.CriterionId, r.CycleId })
+            .HasPrincipalKey(c => new { c.Id, c.CycleId });
+        remarks.HasOne<ReviewerAssignment>().WithMany()
+            .HasForeignKey(r => new { r.ReviewerAssignmentId, r.ReviewEntryId })
+            .HasPrincipalKey(a => new { a.Id, a.ReviewEntryId });
+        remarks.HasOne<WorkVersion>().WithMany()
+            .HasForeignKey(r => new { r.WorkVersionId, r.ReviewEntryId })
             .HasPrincipalKey(v => new { v.Id, v.ReviewEntryId });
 
         var artifacts = model.Entity<Artifact>();

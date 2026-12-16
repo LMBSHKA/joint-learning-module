@@ -39,9 +39,7 @@ public sealed class TransitionService(
                     action == Transition.OpenRework ? AllowedAction.OpenRework : AllowedAction.Close),
             _ => throw DomainException.Invalid(new() { ["action"] = ["Укажите доступный переход."] })
         };
-        var counts = new Counts(entries.Length, entries.Count(e => e.Versions.Count > 0),
-            entries.Count(e => e.CurrentCompletion() != null));
-        return new Readiness(cycle.ToRef(), action, issues.Length == 0, issues, counts,
+        return new Readiness(cycle.ToRef(), action, issues.Length == 0, issues, entries.ToCounts(),
             [], issues.Length == 0 ? [next] : []);
     }
 
@@ -65,7 +63,7 @@ public sealed class TransitionService(
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
-        return cycle.ToOverview(summaries, teacher);
+        return cycle.ToOverview(summaries, teacher, entries.ToCounts());
     }
 
     public Task<Cycle> OpenReworkAsync(Guid cycleId, OpenReworkInput input, CancellationToken ct) =>
@@ -106,7 +104,7 @@ public sealed class TransitionService(
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
-        return cycle.ToOverview(summaries, teacher);
+        return cycle.ToOverview(summaries, teacher, entries.ToCounts());
     }
 
     public async Task<Cycle> OpenReviewAsync(Guid cycleId, OpenReviewInput input, CancellationToken ct)
@@ -136,6 +134,6 @@ public sealed class TransitionService(
         await transaction.CommitAsync(ct);
 
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
-        return cycle.ToOverview(summaries, teacher);
+        return cycle.ToOverview(summaries, teacher, entries.ToCounts());
     }
 }

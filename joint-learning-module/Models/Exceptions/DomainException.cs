@@ -25,7 +25,7 @@ public class DomainException(string code, string message) : Exception(message)
         new("FILE_QUARANTINED", "Файл изолирован. Загрузите другой PDF.");
 
     public static DomainException IdempotencyConflict() =>
-        new("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другой сдачи.");
+        new("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другого запроса.");
 
     public static DomainException UnsupportedFile() =>
         new("UNSUPPORTED_FILE_TYPE", "Выберите файл PDF.");

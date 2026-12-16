@@ -1,6 +1,6 @@
 using Application.DTO.Courses;
 using Application.DTO.Cycles;
-using Application.Enums;
+using Models.Enums;
 
 namespace Application.DTO.Entries;
 

@@ -46,7 +46,10 @@ public sealed class CycleViews(
         {
             actions.Add(AllowedAction.ViewReview);
             if (CycleRules.CanCompleteReview(cycle, entry) && clock.GetUtcNow() < cycle.ReviewDueAt)
+            {
                 actions.Add(AllowedAction.CompleteReview);
+                actions.Add(AllowedAction.PublishRemark);
+            }
         }
         var reviewState = entry.CurrentCompletion() switch
         {
@@ -62,6 +65,6 @@ public sealed class CycleViews(
             reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
             reviewer == null ? null : roster.TeamOf(reviewer.Id),
             roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, entry.ReviewVersionId, latest,
-            reviewState, 0, actions.ToArray());
+            reviewState, entry.Remarks.Count, actions.ToArray());
     }
 }

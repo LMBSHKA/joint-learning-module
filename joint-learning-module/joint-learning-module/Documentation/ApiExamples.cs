@@ -2,6 +2,7 @@ using Application.DTO.Artifacts;
 using Application.DTO.Courses;
 using Application.DTO.Cycles;
 using Application.DTO.Entries;
+using Application.DTO.Remarks;
 using Application.DTO.Teams;
 using Application.Enums;
 using Data.Seeding;
@@ -15,6 +16,7 @@ internal static class ApiExamples
 {
     private static Guid Id(int number) => Guid.Parse($"00000000-0000-4000-8000-{number:D12}");
     internal static readonly Guid CycleId = Id(4);
+    internal static readonly Guid RemarkId = Id(18);
 
     internal static IReadOnlyDictionary<string, OperationExample> Build()
     {
@@ -87,10 +89,15 @@ internal static class ApiExamples
             Roles = [Role.Reviewer],
             AssignmentReason = null,
             AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf,
-                AllowedAction.ViewReview, AllowedAction.CompleteReview]
+                AllowedAction.ViewReview, AllowedAction.CompleteReview, AllowedAction.PublishRemark]
         };
         var card = new Application.DTO.Entries.Review(assigned, new CycleRef(CycleId, review.State, review.Version),
             deadlines, review.Criteria, submitted.Versions[0] with { IsReviewVersion = true }, [], null, null);
+        var publication = new PublishRemarkInput(assigned.Version, review.Criteria[0].Id,
+            "Не указано число участников опроса.", "Без размера выборки нельзя оценить выводы.");
+        var remark = new RemarkCard(new RemarkSummary(RemarkId, 1, RemarkState.New, review.Criteria[0],
+                publication.Problem, null, null, false), 1, assigned with { Version = 4, RemarkCount = 1 },
+            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), []);
         var completed = card with
         {
             Entry = assigned with
@@ -147,6 +154,8 @@ internal static class ApiExamples
             ["startCycle"] = new(started with { AllowedActions = [AllowedAction.CheckReadiness] }, new StartInput(3)),
             ["openReview"] = new(review, new OpenReviewInput(4)),
             ["getReview"] = new(card),
+            ["publishRemark"] = new(remark, publication),
+            ["getRemark"] = new(remark),
             ["completeReview"] = new(completed, new CompleteReviewInput(assigned.Version)),
             ["openRework"] = new(rework, new OpenReworkInput(review.Version)),
             ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
@@ -172,6 +181,8 @@ internal static class ApiExamples
             "checkReadiness" => "action",
             "startCycle" or "openReview" or "completeReview" or "openRework" or "closeCycle" => "expectedVersion",
             "getEntry" or "getReview" => "entryId",
+            "publishRemark" => "problem",
+            "getRemark" => "remarkId",
             "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",

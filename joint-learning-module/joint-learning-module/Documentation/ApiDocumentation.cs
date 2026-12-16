@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Application.DTO.Cycles;
+using Application.DTO.Remarks;
 using Application.DTO.Teams;
 using Application.Enums;
 using Microsoft.AspNetCore.OpenApi;
@@ -37,8 +38,15 @@ internal static class ApiDocumentation
         }
         if (type == typeof(EntryInput) && schema.Properties?["reason"] is OpenApiSchema reason)
             reason.MaxLength = 2000;
+        if (type == typeof(PublishRemarkInput) && schema.Properties != null)
+            foreach (var field in new[] { "problem", "justification" })
+                if (schema.Properties[field] is OpenApiSchema text)
+                {
+                    text.MinLength = 1;
+                    text.MaxLength = 2000;
+                }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для сдачи и завершения рецензии используйте entry.version, для перехода — cycle.version. При конфликте перечитайте объект.";
+            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -76,7 +84,7 @@ internal static class ApiDocumentation
                 if (example.Request != null)
                     operation.RequestBody!.Content!["application/json"].Example = JsonSerializer.SerializeToNode(example.Request, json);
             }
-            if (operation.OperationId == "submitVersion")
+            if (operation.OperationId is "submitVersion" or "publishRemark")
             {
                 var key = operation.Parameters!.OfType<OpenApiParameter>().Single(p => p.In == ParameterLocation.Header);
                 key.Required = true;
@@ -152,18 +160,31 @@ internal static class ApiDocumentation
             case "replaceEntries":
                 Add("409", stale, blocked);
                 break;
+            case "publishRemark":
+                Add("409", stale with { Message = "Обновите данные работы." }, blocked,
+                    new ApiError("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другого запроса.", "0HNC:0001"),
+                    new ApiError("DEADLINE_EXPIRED", "Срок рецензирования истёк.", "0HNC:0001"));
+                break;
             case "completeReview":
                 Add("409", stale with { Message = "Обновите данные работы." }, blocked,
                     new ApiError("DEADLINE_EXPIRED", "Срок рецензирования истёк.", "0HNC:0001"));
                 break;
             case "openRework":
             case "closeCycle":
+                var issues = new List<Issue>
+                {
+                    new("MISSING_REVIEW", "Рецензент ещё не завершил проверку.", null,
+                        IssueTarget.Review, Guid.Parse("00000000-0000-4000-8000-000000000014"),
+                        new TeamInfo(Guid.Parse("00000000-0000-4000-8000-000000000006"), "Вектор"))
+                };
+                if (operation.OperationId == "closeCycle")
+                    issues.Add(new("OPEN_REMARK", "Замечание ещё не закрыто.", null,
+                        IssueTarget.Remark, ApiExamples.RemarkId,
+                        new TeamInfo(Guid.Parse("00000000-0000-4000-8000-000000000005"), "Орбита")));
                 Add("409", stale, blocked with
                 {
                     Message = "Устраните препятствия для перехода.",
-                    Blockers = [new Issue("MISSING_REVIEW", "Рецензент ещё не завершил проверку.", null,
-                        IssueTarget.Review, Guid.Parse("00000000-0000-4000-8000-000000000014"),
-                        new TeamInfo(Guid.Parse("00000000-0000-4000-8000-000000000006"), "Вектор"))]
+                    Blockers = issues.ToArray()
                 });
                 break;
             case "getCycleResult":

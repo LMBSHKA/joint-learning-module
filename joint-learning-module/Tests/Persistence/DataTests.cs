@@ -53,6 +53,23 @@ public class DataTests
     }
 
     [Fact]
+    public async Task RemarksUpgradePreservesExistingCompletionWithoutRemarks()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var api = await ApiHost.StartAsync(database: database);
+        var cycle = await api.OpenReviewAsync(database);
+        await api.OpenReworkAsync(cycle, cycle.Entries.Single(e => e.Team.Name == "Орбита"));
+        await using var db = database.Open();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.MigrateAsync("AddReviewCompletions");
+            await db.Database.MigrateAsync();
+        }
+        Assert.False(await db.Remarks.AnyAsync());
+        Assert.Equal(2, await db.ReviewCompletions.CountAsync(c => c.NoRemarks && c.RemarkCount == 0));
+    }
+
+    [Fact]
     public void PostgreSqlCanGenerateWorkVersionUpgradeAndRollback()
     {
         var options = new DbContextOptionsBuilder<ReviewDb>().UseNpgsql().Options;

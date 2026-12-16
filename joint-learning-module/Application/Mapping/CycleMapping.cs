@@ -1,5 +1,5 @@
 using Application.DTO.Cycles;
-using Application.Enums;
+using Application.Extensions;
 using Application.Rules;
 using Models.Entities;
 using Models.Enums;
@@ -21,10 +21,13 @@ internal static class CycleMapping
         new(cycle.ToRef(), cycle.Course.ToInfo(), cycle.Assignment.ToRef(), cycle.ToDeadlines(),
             cycle.ToCriteria(), entries, CycleRules.Actions(cycle.State, cycle.Course, CourseRole.Teacher));
 
-    internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member) =>
+    internal static Counts ToCounts(this IReadOnlyCollection<ReviewEntry> entries) =>
+        new(entries.Count, entries.Count(e => e.Versions.Count > 0),
+            entries.Count(e => e.CurrentCompletion() != null),
+            entries.Sum(e => e.Remarks.Count), entries.Sum(e => e.Remarks.Count(r => r.IsOpen())));
+
+    internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member, Counts counts) =>
         new(cycle.Id, cycle.State, cycle.Version, cycle.Course.ToInfo(), cycle.Assignment.ToRef(),
-            cycle.ToDeadlines(), cycle.ToCriteria(), entries,
-            new Counts(entries.Length, entries.Count(e => e.LatestVersionNumber.HasValue),
-                entries.Count(e => e.ReviewState is ReviewState.Completed or ReviewState.CompletedWithoutRemarks)),
+            cycle.ToDeadlines(), cycle.ToCriteria(), entries, counts,
             CycleRules.NextDueAt(cycle), CycleRules.Actions(cycle.State, member.Course, member.Role));
 }

@@ -85,6 +85,7 @@ public sealed class DraftService(
         CriteriaValidator.Validate(settings.Criteria);
         cycle.Criteria.AddRange(settings.Criteria.Select(item => new ReviewCriterion
         {
+            CycleId = cycle.Id,
             Position = item.Position,
             Title = item.Title.Trim(),
             Description = item.Description?.Trim()

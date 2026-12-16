@@ -3,6 +3,7 @@ using Application.Extensions;
 using Application.Teams;
 using Models.Entities;
 using Models.Enums;
+using Models.Exceptions;
 
 namespace Application.Rules;
 
@@ -50,6 +51,15 @@ internal static class CycleRules
     internal static bool CanCompleteReview(ReviewCycle cycle, ReviewEntry entry) =>
         cycle.State == CycleState.Review && cycle.Course.ClosedAt == null && entry.ReviewVersionId.HasValue
             && entry.ActiveAssignment() is { Completion: null };
+
+    internal static void AdvanceReview(ReviewEntry entry, int expectedVersion, DateTimeOffset now)
+    {
+        entry.Advance(expectedVersion);
+        if (!CanCompleteReview(entry.Cycle, entry))
+            throw DomainException.Blocked();
+        if (now >= entry.Cycle.ReviewDueAt)
+            throw new DomainException("DEADLINE_EXPIRED", "Срок рецензирования истёк.");
+    }
 
     internal static bool CanViewEntry(Role[] roles, CycleState state, Guid? reviewVersionId) =>
         roles.Contains(Role.Teacher) || roles.Contains(Role.Member) ||

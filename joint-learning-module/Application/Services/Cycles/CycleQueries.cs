@@ -70,14 +70,17 @@ public sealed class CycleQueries(
             ? await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, member.UserId, ct)
             : [];
         var visible = new List<EntrySummary>();
+        var visibleEntries = new List<ReviewEntry>();
         foreach (var entry in entries)
         {
             var roles = CycleRules.Roles(cycle, entry, member, roster);
-            if (roles.Length != 0)
-                visible.Add(views.Summary(entry, roster, roles, cycle, ready.Contains(entry.Id)));
+            if (roles.Length == 0)
+                continue;
+            visibleEntries.Add(entry);
+            visible.Add(views.Summary(entry, roster, roles, cycle, ready.Contains(entry.Id)));
         }
         if (visible.Count == 0 && member.Role != CourseRole.Teacher)
             throw DomainException.NotFound();
-        return cycle.ToOverview(visible.ToArray(), member);
+        return cycle.ToOverview(visible.ToArray(), member, visibleEntries.ToCounts());
     }
 }

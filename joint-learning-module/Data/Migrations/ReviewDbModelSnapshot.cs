@@ -290,6 +290,85 @@ namespace Data.Migrations
                     b.ToTable("course_memberships");
                 });
 
+            modelBuilder.Entity("Models.Entities.Remark", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<Guid>("CriterionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criterion_id");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<int>("ExpectedVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_version");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Justification")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("justification");
+
+                    b.Property<string>("Problem")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("problem");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid>("ReviewEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_entry_id");
+
+                    b.Property<Guid>("ReviewerAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_assignment_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_version_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("CriterionId", "CycleId");
+
+                    b.HasIndex("ReviewEntryId", "CycleId");
+
+                    b.HasIndex("ReviewerAssignmentId", "ReviewEntryId");
+
+                    b.HasIndex("WorkVersionId", "ReviewEntryId");
+
+                    b.ToTable("remarks");
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewCompletion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -304,6 +383,10 @@ namespace Data.Migrations
                     b.Property<bool>("NoRemarks")
                         .HasColumnType("boolean")
                         .HasColumnName("no_remarks");
+
+                    b.Property<int>("RemarkCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("remark_count");
 
                     b.Property<Guid>("ReviewEntryId")
                         .HasColumnType("uuid")
@@ -717,6 +800,47 @@ namespace Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Models.Entities.Remark", b =>
+                {
+                    b.HasOne("Models.Entities.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.ReviewCriterion", "Criterion")
+                        .WithMany()
+                        .HasForeignKey("CriterionId", "CycleId")
+                        .HasPrincipalKey("Id", "CycleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.ReviewEntry", null)
+                        .WithMany("Remarks")
+                        .HasForeignKey("ReviewEntryId", "CycleId")
+                        .HasPrincipalKey("Id", "CycleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.ReviewerAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewerAssignmentId", "ReviewEntryId")
+                        .HasPrincipalKey("Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.WorkVersion", null)
+                        .WithMany()
+                        .HasForeignKey("WorkVersionId", "ReviewEntryId")
+                        .HasPrincipalKey("Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Criterion");
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewCompletion", b =>
                 {
                     b.HasOne("Models.Entities.ReviewerAssignment", null)
@@ -883,6 +1007,8 @@ namespace Data.Migrations
             modelBuilder.Entity("Models.Entities.ReviewEntry", b =>
                 {
                     b.Navigation("Assignments");
+
+                    b.Navigation("Remarks");
 
                     b.Navigation("Versions");
                 });
