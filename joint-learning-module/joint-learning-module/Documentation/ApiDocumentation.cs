@@ -83,6 +83,28 @@ internal static class ApiDocumentation
                 key.Required = true;
                 key.Description = "UUID операции. Сохраните ключ и тело до получения ответа.";
             }
+            if (operation.OperationId == "getVersionFile")
+            {
+                operation.Responses!["200"] = new OpenApiResponse
+                {
+                    Description = "Содержимое PDF. Имя файла передаётся в Content-Disposition: inline.",
+                    Headers = new Dictionary<string, IOpenApiHeader>
+                    {
+                        ["Content-Disposition"] = new OpenApiHeader
+                        {
+                            Description = "inline с именем файла",
+                            Schema = new OpenApiSchema { Type = JsonSchemaType.String }
+                        }
+                    },
+                    Content = new Dictionary<string, OpenApiMediaType>
+                    {
+                        ["application/pdf"] = new OpenApiMediaType
+                        {
+                            Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                        }
+                    }
+                };
+            }
             if (operation.OperationId == "uploadArtifact")
                 operation.RequestBody = PdfRequest();
 
@@ -137,6 +159,10 @@ internal static class ApiDocumentation
                     Message = "Исправьте настройки запуска.",
                     Blockers = [new Issue("MISSING_TEAMS", "Выберите команды.", "entries")]
                 });
+                break;
+            case "getVersionFile":
+                Add("409", new ApiError("FILE_NOT_READY", "Файл временно недоступен.", "0HNC:0001"),
+                    new ApiError("FILE_QUARANTINED", "Файл изолирован.", "0HNC:0001"));
                 break;
             case "submitVersion":
                 Add("409", stale with { Message = "Обновите данные работы." }, blocked,

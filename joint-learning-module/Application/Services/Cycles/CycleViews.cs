@@ -6,6 +6,7 @@ using Application.Extensions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Mapping;
+using Application.Rules;
 using Application.Teams;
 using Models.Entities;
 using Models.Enums;
@@ -29,6 +30,15 @@ public sealed class CycleViews(
         var latest = entry.Versions.Max(v => (int?)v.Number);
         var upload = latest == null && roles.Contains(Role.Coordinator) && cycle.State == CycleState.Submission
             && cycle.Course.ClosedAt == null && clock.GetUtcNow() < cycle.SubmissionDueAt;
+        var actions = new List<AllowedAction>();
+        if (CycleRules.CanViewEntry(roles, cycle.State, entry.ReviewVersionId))
+        {
+            actions.Add(AllowedAction.ViewEntry);
+            if (latest.HasValue)
+                actions.Add(AllowedAction.ViewPdf);
+            if (upload)
+                actions.AddRange([AllowedAction.UploadFile, AllowedAction.SubmitVersion]);
+        }
         var assignment = entry.ActiveAssignment();
         var reviewer = assignment?.Reviewer;
         return new EntrySummary(entry.Id, entry.Version, new TeamInfo(entry.TeamId, entry.Team.Name),
@@ -36,7 +46,6 @@ public sealed class CycleViews(
             reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
             reviewer == null ? null : roster.TeamOf(reviewer.Id),
             roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, entry.ReviewVersionId, latest,
-            ReviewState.NotStarted, 0,
-            upload ? [AllowedAction.UploadFile, AllowedAction.SubmitVersion] : []);
+            ReviewState.NotStarted, 0, actions.ToArray());
     }
 }

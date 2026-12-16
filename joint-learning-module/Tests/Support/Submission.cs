@@ -19,6 +19,8 @@ internal static class Submission
         "MDAwMDAwMDIxOSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDUgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjI3MQolJUVP" +
         "Rgo=");
 
+    internal static string Card(Guid id) => $"/api/v1/entries/{id}";
+    internal static string FileUrl(Guid id) => $"/api/v1/versions/{id}/file";
     internal static string Status(Guid id) => $"/api/v1/artifacts/{id}";
 
     internal static async Task<ArtifactInfo> UploadAsync(this HttpClient client, Guid entryId, byte[]? content = null)

@@ -56,10 +56,11 @@ internal static class ApiExamples
         {
             AssignmentReason = null,
             Roles = [Role.Member, Role.Coordinator],
-            AllowedActions = [AllowedAction.UploadFile, AllowedAction.SubmitVersion]
+            AllowedActions = [AllowedAction.ViewEntry, AllowedAction.UploadFile, AllowedAction.SubmitVersion]
         };
 
-        var submitted = new Entry(ownEntry with { Version = 2, LatestVersionNumber = 1, AllowedActions = [] },
+        var submitted = new Entry(ownEntry with { Version = 2, LatestVersionNumber = 1,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf] },
             new CycleRef(CycleId, CycleState.Submission, 4), assignment, deadlines,
             [new WorkVersionInfo(Id(16), 1, "report.pdf", 245760, Artifact.PdfMediaType,
                 due.AddDays(-1), mila, false)], []);
@@ -86,6 +87,7 @@ internal static class ApiExamples
             ["checkReadiness"] = new(new Readiness(configured.Cycle, Transition.Start, true, [],
                 new Counts(2), [], [AllowedAction.Start])),
             ["startCycle"] = new(started, new StartInput(3)),
+            ["getEntry"] = new(submitted),
             ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
             ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
                 Artifact.PdfMediaType, ArtifactState.Ready, null)),
@@ -104,6 +106,8 @@ internal static class ApiExamples
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
             "startCycle" => "expectedVersion",
+            "getEntry" => "entryId",
+            "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",
             "uploadArtifact" => "file",

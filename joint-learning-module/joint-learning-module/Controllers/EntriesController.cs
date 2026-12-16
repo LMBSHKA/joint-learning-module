@@ -3,6 +3,8 @@ using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Net.Http.Headers;
+using Models.Entities;
 using Models.Exceptions;
 
 namespace Review.Api.Controllers;
@@ -20,5 +22,26 @@ public sealed class EntriesController(IEntryService entries) : ControllerBase
         if (key == Guid.Empty || Request.Headers["Idempotency-Key"].Count != 1)
             throw DomainException.Invalid(new() { ["Idempotency-Key"] = ["Передайте один UUID операции."] });
         return StatusCode(201, await entries.SubmitAsync(entryId, input, key, ct));
+    }
+
+    [HttpGet("{entryId}", Name = "getEntry")]
+    [EndpointSummary("Открыть работу и историю версий")]
+    [EndpointDescription("Преподаватель и команда авторов, рецензент после открытия проверки. Возьмите entries[].id из обзора цикла. Версии отсортированы от новой к старой.")]
+    public Task<Entry> Get(Guid entryId, CancellationToken ct) => entries.GetAsync(entryId, ct);
+
+    [HttpGet("~/api/v1/versions/{versionId}/file", Name = "getVersionFile")]
+    [EndpointSummary("Открыть PDF сданной версии")]
+    [EndpointDescription("Укажите versions[].id из карточки работы. Доступ преподавателю и команде, рецензенту после открытия проверки. Ответ содержит PDF для встроенного просмотра.")]
+    [Produces(Artifact.PdfMediaType)]
+    [ProducesResponseType(typeof(FileStreamResult), 200)]
+    public async Task<IActionResult> FileContent(Guid versionId, CancellationToken ct)
+    {
+        var file = await entries.OpenFileAsync(versionId, ct);
+        var disposition = new ContentDispositionHeaderValue("inline");
+        disposition.SetHttpFileName(file.Filename);
+        Response.GetTypedHeaders().ContentDisposition = disposition;
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(file.Content, Artifact.PdfMediaType);
     }
 }

@@ -7,6 +7,7 @@ using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Interfaces.Storage;
 using Application.Mapping;
+using Application.Records;
 using Application.Rules;
 using Models.Entities;
 using Models.Enums;
@@ -120,7 +121,7 @@ public sealed class EntryService(
         }
     }
 
-    private async Task<Entry> GetAsync(Guid entryId, CancellationToken ct)
+    private async Task<VisibleEntry> RequireVisibleAsync(Guid entryId, CancellationToken ct)
     {
         var entry = await unitOfWork.ReviewEntries.FindWithDetailsAsync(entryId, ct)
             ?? throw DomainException.NotFound();
@@ -128,14 +129,34 @@ public sealed class EntryService(
         var member = await access.RequireAsync(cycle.CourseId, ct);
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var roles = CycleRules.Roles(cycle, entry, member, roster);
-        if (roles.Length == 0 || (roles.Contains(Role.Reviewer) && entry.ReviewVersionId == null))
+        if (!CycleRules.CanViewEntry(roles, cycle.State, entry.ReviewVersionId))
             throw DomainException.NotFound();
 
+        return new VisibleEntry(entry, roster, roles);
+    }
+
+    public async Task<Entry> GetAsync(Guid entryId, CancellationToken ct)
+    {
+        var (entry, roster, roles) = await RequireVisibleAsync(entryId, ct);
+        var cycle = entry.Cycle;
         var versions = entry.Versions.OrderByDescending(v => v.Number)
             .Select(v => new WorkVersionInfo(v.Id, v.Number, v.Artifact.Filename, v.Artifact.SizeBytes,
                 v.Artifact.MediaType, v.SubmittedAt, new UserInfo(v.AuthorId, v.Author.DisplayName),
                 v.Id == entry.ReviewVersionId)).ToArray();
         return new Entry(views.Summary(entry, roster, roles, cycle), cycle.ToRef(),
             cycle.Assignment.ToRef(), cycle.ToDeadlines(), versions, []);
+    }
+
+    public async Task<VersionFile> OpenFileAsync(Guid versionId, CancellationToken ct)
+    {
+        var version = await unitOfWork.WorkVersions.GetByIdAsync(versionId, ct)
+            ?? throw DomainException.NotFound();
+        var visible = await RequireVisibleAsync(version.ReviewEntryId, ct);
+        var file = visible.Entry.Versions.SingleOrDefault(v => v.Id == versionId)?.Artifact;
+        if (file == null || file.ReviewEntryId != visible.Entry.Id || file.CourseId != visible.Entry.Cycle.CourseId
+            || file.DeletedAt != null)
+            throw DomainException.NotFound();
+
+        return new VersionFile(file.Filename, await OpenReadyAsync(file, ct));
     }
 }

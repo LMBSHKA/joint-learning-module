@@ -28,4 +28,9 @@ internal static class CycleRules
             return [Role.Reviewer];
         return [];
     }
+
+    internal static bool CanViewEntry(Role[] roles, CycleState state, Guid? reviewVersionId) =>
+        roles.Contains(Role.Teacher) || roles.Contains(Role.Member) ||
+        (roles.Contains(Role.Reviewer) && state is not (CycleState.Draft or CycleState.Submission)
+            && reviewVersionId.HasValue);
 }
