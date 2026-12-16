@@ -41,7 +41,7 @@ public sealed class ReviewService(
             WorkVersionId = entry.ReviewVersionId!.Value,
             NoRemarks = noRemarks,
             RemarkCount = entry.Remarks.Count,
-            CompletedAt = now
+            CompletedAt = now.ToMicrosecondPrecision()
         };
         assignment.Completion = completion;
         audit.Record(cycle.CourseId, access.Current.Id, "entry", entry.Id, "completeReview",

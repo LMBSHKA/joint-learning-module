@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Application.DTO.Courses;
 using Application.DTO.Entries;
 using Application.Enums;
 using Application.Exceptions;
@@ -134,8 +136,20 @@ public sealed class EntryService(
             .Select(v => v.ToInfo(entry.ReviewVersionId)).ToArray();
         var hasReadyUpload = roles.Contains(Role.Coordinator) && SubmissionRules.CanSubmit(cycle, entry, versions.Length > 0)
             && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
+        var replacements = roles.Contains(Role.Teacher) ? await ReplacementsAsync(entry, ct) : [];
         return new Entry(views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(),
-            cycle.Assignment.ToRef(), cycle.ToDeadlines(), versions, entry.ToRemarks(clock.GetUtcNow()));
+            cycle.Assignment.ToRef(), cycle.ToDeadlines(), versions, entry.ToRemarks(clock.GetUtcNow()), replacements);
+    }
+
+    private async Task<ReplacementInfo[]> ReplacementsAsync(ReviewEntry entry, CancellationToken ct)
+    {
+        var events = await unitOfWork.ReviewEntries.ListReplacementsAsync(entry.Id, ct);
+        return events.Select(item =>
+        {
+            var change = JsonSerializer.Deserialize<ReplacementEvent>(item.Changes, JsonSerializerOptions.Web)!;
+            return new ReplacementInfo(change.Version, change.Role, change.Previous, change.Current,
+                new UserInfo(item.ActorId!.Value, change.TeacherName), change.EndedAt, item.Reason!);
+        }).Where(change => change.Version <= entry.Version).OrderBy(change => change.Version).ToArray();
     }
 
     public async Task<VersionFile> OpenFileAsync(Guid versionId, CancellationToken ct)

@@ -100,6 +100,8 @@ public sealed class RemarkService(
 
     public async Task<RemarkCard> ClarifyAsync(Guid remarkId, ClarificationInput input, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
         var remark = context.Remark;
         var cycle = context.Entry.Cycle;
@@ -116,7 +118,9 @@ public sealed class RemarkService(
         audit.Record(cycle.CourseId, access.Current.Id, "remark", remarkId, "clarifyRemark",
             new ClarificationEvent(remark.Version, input.Text.Trim()));
         await unitOfWork.SaveChangesAsync(ct);
-        return await GetAsync(remarkId, ct);
+        var result = await GetAsync(remarkId, ct);
+        await transaction.CommitAsync(ct);
+        return result;
     }
 
     public async Task<RemarkCard> WithdrawAsync(Guid remarkId, WithdrawInput input, CancellationToken ct)

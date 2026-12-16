@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Application.DTO.Cycles;
+using Application.DTO.Entries;
 using Application.DTO.Remarks;
 using Application.DTO.Teams;
 using Application.Enums;
@@ -56,14 +57,15 @@ internal static class ApiDocumentation
             location.MaxLength = 2000;
         }
         if ((type == typeof(ReturnAttemptInput) || type == typeof(DisputeInput) ||
-            type == typeof(ResolveInput) || type == typeof(ReassignInput) || type == typeof(WithdrawInput))
+            type == typeof(ResolveInput) || type == typeof(ReassignInput) || type == typeof(WithdrawInput) ||
+            type == typeof(ReplacementInput))
             && schema.Properties?["reason"] is OpenApiSchema reasonText)
         {
             reasonText.MinLength = 1;
             reasonText.MaxLength = 2000;
         }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
+            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -203,6 +205,10 @@ internal static class ApiDocumentation
                 Add("409", stale with { Message = "Обновите данные работы." }, blocked,
                     new ApiError("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другого запроса.", "0HNC:0001"),
                     new ApiError("DEADLINE_EXPIRED", "Срок рецензирования истёк.", "0HNC:0001"));
+                break;
+            case "replaceAssignment":
+                Add("409", stale with { Message = "Обновите данные работы." }, blocked,
+                    new ApiError("DEADLINE_EXPIRED", "Срок этапа истёк.", "0HNC:0001"));
                 break;
             case "completeReview":
                 Add("409", stale with { Message = "Обновите данные работы." }, blocked,

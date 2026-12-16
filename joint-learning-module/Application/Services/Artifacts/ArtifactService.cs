@@ -104,11 +104,12 @@ public sealed class ArtifactService(
             var result = await inspector.InspectAsync(artifact, ct);
             if (result != artifact.State)
             {
-                // The cycle may have closed while the PDF was being inspected.
+                // The cycle may have closed or the coordinator changed during inspection.
                 if (await unitOfWork.Artifacts.TrySaveInspectionAsync(artifact, result, ct))
                     artifact.State = result;
                 else
                 {
+                    await RequireOwnerAsync(artifact.ReviewEntryId, ct);
                     artifact = await unitOfWork.Artifacts.GetByIdAsync(artifactId, ct)
                         ?? throw DomainException.NotFound();
                     if (artifact.DeletedAt != null || artifact.OwnerId != access.Current.Id)

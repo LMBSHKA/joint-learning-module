@@ -57,7 +57,11 @@ internal static class CycleRules
 
     internal static bool CanCompleteReview(ReviewCycle cycle, ReviewEntry entry) =>
         cycle.State == CycleState.Review && cycle.Course.ClosedAt == null && entry.ReviewVersionId.HasValue
-            && entry.ActiveAssignment() is { Completion: null };
+            && entry.ActiveAssignment() != null && entry.CurrentCompletion() == null;
+
+    internal static bool CanReplaceAssignment(ReviewCycle cycle) =>
+        cycle.Course.ClosedAt == null && cycle.ClosedAt == null &&
+        cycle.State is CycleState.Submission or CycleState.Review or CycleState.Rework;
 
     internal static void AdvanceReview(ReviewEntry entry, int expectedVersion, DateTimeOffset now)
     {

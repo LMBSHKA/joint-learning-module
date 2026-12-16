@@ -25,6 +25,8 @@ public sealed class RemarkTaskService(
 
     public async Task<RemarkCard> AcceptAsync(Guid remarkId, AcceptRemarkInput input, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
         var context = await access.RequireDecisionAsync(remarkId, AllowedAction.AcceptRemark, input.ExpectedVersion, ct);
         var (entry, remark, _, _) = context;
         RemarkDecision.Accept(context, entry.CoordinatorId, input.AssigneeId, input.DueAt, clock.GetUtcNow());
@@ -32,11 +34,14 @@ public sealed class RemarkTaskService(
             new { remark.Version, remark.Task!.AssigneeId, remark.Task.DueAt, remark.Task.CreatedAt },
             fromState: "new", toState: "accepted");
         await RemarkDecision.SaveAsync(unitOfWork, remarkId, input.ExpectedVersion, ct);
+        await transaction.CommitAsync(ct);
         return await remarks.GetAsync(remarkId, ct);
     }
 
     public async Task<RemarkCard> ReassignAsync(Guid remarkId, ReassignInput input, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
         var context = await access.RequireDecisionAsync(remarkId, AllowedAction.ReassignTask, input.ExpectedVersion, ct);
         var (entry, remark, _, _) = context;
         var task = remark.Task!;
@@ -55,6 +60,7 @@ public sealed class RemarkTaskService(
         task.AssigneeId = assignee.Id;
         task.DueAt = dueAt;
         await RemarkDecision.SaveAsync(unitOfWork, remarkId, input.ExpectedVersion, ct);
+        await transaction.CommitAsync(ct);
         return await remarks.GetAsync(remarkId, ct);
     }
 }

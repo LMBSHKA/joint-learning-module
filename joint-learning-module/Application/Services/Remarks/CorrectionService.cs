@@ -88,6 +88,8 @@ public sealed class CorrectionService(
         AttemptState decision, string? reason,
         CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
         var remark = context.Remark;
         var attempt = remark.Attempts.SingleOrDefault(a => a.Id == attemptId) ?? throw DomainException.NotFound();
@@ -115,7 +117,9 @@ public sealed class CorrectionService(
             new { attemptId, attempt.WorkVersionId, attempt.ReviewerAssignmentId, attempt.DecidedAt, remark.Version },
             reason: attempt.ReturnReason, fromState: "inReview", toState: returned ? "accepted" : "confirmed");
         await unitOfWork.SaveChangesAsync(ct);
-        return await remarks.GetAsync(remarkId, ct);
+        var result = await remarks.GetAsync(remarkId, ct);
+        await transaction.CommitAsync(ct);
+        return result;
     }
 
     private async Task<SubmittedAttempt?> PreviousAsync(Guid remarkId, Guid key, SubmitAttemptInput input,

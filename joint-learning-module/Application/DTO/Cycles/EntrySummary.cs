@@ -7,4 +7,4 @@ namespace Application.DTO.Cycles;
 public sealed record EntrySummary(Guid Id, int Version, TeamInfo Team, UserInfo Coordinator,
     UserInfo? Reviewer, TeamInfo? ReviewerTeam, string? AssignmentReason, Role[] Roles,
     Guid? ReviewVersionId, int? LatestVersionNumber, ReviewState ReviewState, int RemarkCount,
-    AllowedAction[] AllowedActions);
+    UserInfo? ReviewCompletedBy, AllowedAction[] AllowedActions);

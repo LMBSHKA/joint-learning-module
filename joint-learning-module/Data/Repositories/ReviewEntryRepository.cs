@@ -6,16 +6,16 @@ namespace Data.Repositories;
 
 internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntry>(db), IReviewEntryRepository
 {
-    private IQueryable<ReviewEntry> WithActiveReviewer =>
+    private IQueryable<ReviewEntry> WithReviewers =>
         ReadOnly.AsSingleQuery().Include(e => e.Versions).ThenInclude(v => v.Artifact)
             .Include(e => e.Remarks).ThenInclude(r => r.Task)
             .Include(e => e.Team).Include(e => e.Coordinator)
-            .Include(e => e.Assignments.Where(a => a.EndedAt == null)).ThenInclude(a => a.Reviewer)
-            .Include(e => e.Assignments.Where(a => a.EndedAt == null)).ThenInclude(a => a.Completion)
+            .Include(e => e.Assignments.Where(a => a.EndedAt == null || a.Completion != null)).ThenInclude(a => a.Reviewer)
+            .Include(e => e.Assignments.Where(a => a.EndedAt == null || a.Completion != null)).ThenInclude(a => a.Completion)
             .OrderBy(e => e.Team.Name).ThenBy(e => e.Id);
 
     private IQueryable<ReviewEntry> WithDetails =>
-        WithActiveReviewer
+        WithReviewers
             .Include(e => e.Remarks).ThenInclude(r => r.Criterion)
             .Include(e => e.Remarks).ThenInclude(r => r.Author)
             .Include(e => e.Remarks).ThenInclude(r => r.Task).ThenInclude(t => t!.Assignee)
@@ -25,6 +25,10 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
 
     public Task<ReviewEntry?> FindWithDetailsAsync(Guid entryId, CancellationToken ct) =>
         WithDetails.SingleOrDefaultAsync(e => e.Id == entryId, ct);
+
+    public Task<AuditEntry[]> ListReplacementsAsync(Guid entryId, CancellationToken ct) =>
+        Db.AuditLog.AsNoTracking().Where(a => a.EntityType == "entry" && a.EntityId == entryId &&
+            a.Action == "replaceAssignment").ToArrayAsync(ct);
 
     public Task<ReviewEntry?> FindForSubmissionAsync(Guid entryId, CancellationToken ct) =>
         Entities.Include(e => e.Cycle).Include(e => e.Versions)
@@ -50,13 +54,13 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
         ReadOnly.Include(e => e.Cycle).SingleOrDefaultAsync(e => e.Id == entryId, ct);
 
     public Task<ReviewEntry[]> ListForCycleAsync(Guid cycleId, CancellationToken ct) =>
-        WithActiveReviewer.Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
+        WithReviewers.Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
 
     public Task<ReviewEntry[]> ListForPinningAsync(Guid cycleId, CancellationToken ct) =>
-        WithActiveReviewer.AsTracking().Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
+        WithReviewers.AsTracking().Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
 
     public Task<ReviewEntry[]> ListForCourseAsync(Guid courseId, CancellationToken ct) =>
-        WithActiveReviewer.Where(e => e.Cycle.CourseId == courseId).ToArrayAsync(ct);
+        WithReviewers.Where(e => e.Cycle.CourseId == courseId).ToArrayAsync(ct);
 
     public Task<Dictionary<Guid, ReviewEntry>> GetByTeamForUpdateAsync(Guid cycleId, CancellationToken ct) =>
         Entities.Include(e => e.Assignments).Where(e => e.CycleId == cycleId)

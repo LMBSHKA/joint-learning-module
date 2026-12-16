@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(34, operations.Count);
+        Assert.Equal(35, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -44,6 +44,12 @@ public class ApiExamplesTests
         Assert.Equal(CycleState.Draft, created.Cycle.State);
         Assert.Equal(CycleState.Submission, started.State);
         Assert.Equal(2, started.Entries.Length);
+        var replaced = Response(operations["replaceAssignment"], "200").GetProperty("example");
+        var replacement = replaced.GetProperty("replacements")[0];
+        Assert.Equal(replacement.GetProperty("previous").GetProperty("id").GetGuid(),
+            replaced.GetProperty("entry").GetProperty("reviewCompletedBy").GetProperty("id").GetGuid());
+        Assert.Equal(replacement.GetProperty("current").GetProperty("id").GetGuid(),
+            replaced.GetProperty("entry").GetProperty("reviewer").GetProperty("id").GetGuid());
 
         var existing = Conflict(operations["createCycle"], "CYCLE_EXISTS");
         Assert.Equal(created.Cycle.Id, existing.GetProperty("existingCycleId").GetGuid());

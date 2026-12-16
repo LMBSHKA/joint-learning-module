@@ -60,6 +60,14 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 12. На этапе доработки преподаватель видит предварительную сводку в `GET /api/v1/cycles/{cycleId}/result`. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=close`. Используйте полученную `cycle.version` как `expectedVersion` в `POST /api/v1/cycles/{cycleId}/close`. Повторите запрос сводки. После закрытия заполнено `closedAt`, участникам доступны итоги по видимым им работам. При двух рецензиях без замечаний у преподавателя `counts.reviewsCompleted` равно 2, `counts.remarks` равно 0.
 
+### Замена назначения
+
+Преподаватель может заменить координатора или рецензента работы до окончания текущего этапа `submission`, `review` или `rework`. Откройте `GET /api/v1/entries/{entryId}`. Для выбора кандидата вызовите `GET /api/v1/courses/{courseId}/teams?authorTeamId={teamId}` с `entry.team.id`. Для роли `coordinator` выберите другого участника команды авторов из `coordinators`, для `reviewer` — участника другой команды из `reviewers` с `eligible: true`.
+
+В `POST /api/v1/entries/{entryId}/replacements` передайте `entry.version` в `expectedVersion`, роль в `role`, выбранный `user.id` в `userId` и причину в `reason`. С этого момента роль действует у нового участника. Прежний координатор сохраняет доступ участника команды. Новый координатор сдаёт только собственные загрузки. Уточнять опубликованное замечание может только его автор с действующим назначением.
+
+В ответе и карточке работы преподавателю доступна история `replacements` с прежним и новым участником, временем, причиной и автором замены. Уже завершённая рецензия остаётся зачтённой за `entry.reviewCompletedBy`. Проверять последующие исправления будет действующий рецензент из `entry.reviewer`.
+
 ### Публикация замечания
 
 Если при проверке в пункте 10 обнаружена проблема, до завершения рецензии вызовите `POST /api/v1/entries/{entryId}/remarks` от имени рецензента. В `Idempotency-Key` отправьте новый UUID. Возьмите `entry.version` и `criteria[].id` из рецензии, заполните `expectedVersion`, `criterionId`, `problem` и `justification`. При потере ответа повторите запрос с тем же ключом и телом. Для следующего замечания используйте новый ключ и обновлённую версию работы.

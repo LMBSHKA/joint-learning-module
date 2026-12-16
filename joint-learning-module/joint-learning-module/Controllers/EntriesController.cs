@@ -24,7 +24,7 @@ public sealed class EntriesController(IEntryService entries) : ControllerBase
 
     [HttpGet("{entryId}", Name = "getEntry")]
     [EndpointSummary("Открыть работу и историю версий")]
-    [EndpointDescription("Преподаватель и команда авторов, рецензент после открытия проверки. Возьмите entries[].id из обзора цикла. Версии отсортированы от новой к старой. isReviewVersion указывает на исходную версию, закреплённую для рецензии.")]
+    [EndpointDescription("Преподаватель и команда авторов, действующий рецензент после открытия проверки. Возьмите entries[].id из обзора цикла. Версии отсортированы от новой к старой. isReviewVersion указывает на исходную версию, закреплённую для рецензии. Автор завершённой рецензии указан в entry.reviewCompletedBy. История замен в replacements доступна преподавателю.")]
     public Task<Entry> Get(Guid entryId, CancellationToken ct) => entries.GetAsync(entryId, ct);
 
     [HttpGet("~/api/v1/versions/{versionId}/file", Name = "getVersionFile")]

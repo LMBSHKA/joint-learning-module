@@ -51,7 +51,11 @@ public sealed class CycleViews(
                 actions.Add(AllowedAction.PublishRemark);
             }
         }
-        var reviewState = entry.CurrentCompletion() switch
+        if (roles.Contains(Role.Teacher) && CycleRules.CanReplaceAssignment(cycle) &&
+            clock.GetUtcNow() < CycleRules.NextDueAt(cycle))
+            actions.Add(AllowedAction.ReplaceAssignment);
+        var completed = entry.CompletedAssignment();
+        var reviewState = completed?.Completion switch
         {
             { NoRemarks: true } => ReviewState.CompletedWithoutRemarks,
             { } => ReviewState.Completed,
@@ -65,6 +69,8 @@ public sealed class CycleViews(
             reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
             reviewer == null ? null : roster.TeamOf(reviewer.Id),
             roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, entry.ReviewVersionId, latest,
-            reviewState, entry.Remarks.Count, actions.ToArray());
+            reviewState, entry.Remarks.Count,
+            completed == null ? null : new UserInfo(completed.ReviewerId, completed.Reviewer.DisplayName),
+            actions.ToArray());
     }
 }

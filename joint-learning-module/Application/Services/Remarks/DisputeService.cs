@@ -19,6 +19,8 @@ public sealed class DisputeService(
 {
     public async Task<RemarkCard> DisputeAsync(Guid remarkId, DisputeInput input, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
         var (entry, remark, _, _) = await access.RequireDecisionAsync(remarkId, AllowedAction.DisputeRemark,
             input.ExpectedVersion, ct);
         if (!InputText.IsValid(input.Reason, 2000))
@@ -29,6 +31,7 @@ public sealed class DisputeService(
             new DisputeEvent(remark.Version, entry.Coordinator.DisplayName),
             reason: input.Reason.Trim(), fromState: "new", toState: "disputed");
         await unitOfWork.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await remarks.GetAsync(remarkId, ct);
     }
 

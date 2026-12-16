@@ -47,13 +47,16 @@ internal static class ApiExamples
             Entries =
             [
                 new EntrySummary(Id(13), 1, orbit, mila, vera, vector, reason, [Role.Teacher],
-                    null, null, ReviewState.NotStarted, 0, []),
+                    null, null, ReviewState.NotStarted, 0, null, []),
                 new EntrySummary(Id(14), 1, vector, ivan, oleg, orbit, reason, [Role.Teacher],
-                    null, null, ReviewState.NotStarted, 0, [])
+                    null, null, ReviewState.NotStarted, 0, null, [])
             ]
         };
         var started = new Cycle(CycleId, CycleState.Submission, 4, course, assignment, deadlines,
-            configured.Criteria, configured.Entries, new Counts(2), due, []);
+            configured.Criteria, configured.Entries.Select(e => e with
+            {
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ReplaceAssignment]
+            }).ToArray(), new Counts(2), due, []);
         var ownEntry = started.Entries[0] with
         {
             AssignmentReason = null,
@@ -65,7 +68,7 @@ internal static class ApiExamples
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf] },
             new CycleRef(CycleId, CycleState.Submission, 4), assignment, deadlines,
             [new WorkVersionInfo(Id(16), 1, "report.pdf", 245760, Artifact.PdfMediaType,
-                due.AddDays(-1), mila, false)], []);
+                due.AddDays(-1), mila, false)], [], []);
 
         var review = started with
         {
@@ -80,7 +83,7 @@ internal static class ApiExamples
                 LatestVersionNumber = 1,
                 ReviewVersionId = Id(16 + index),
                 ReviewState = ReviewState.Open,
-                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
             }).ToArray()
         };
 
@@ -124,7 +127,11 @@ internal static class ApiExamples
         var resolved = disputed with
         {
             Version = disputed.Version + 1,
-            Entry = disputed.Entry with { Roles = [Role.Teacher], AssignmentReason = reason },
+            Entry = disputed.Entry with
+            {
+                Roles = [Role.Teacher], AssignmentReason = reason,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
+            },
             Remark = disputed.Remark with { State = RemarkState.Rejected },
             Resolution = new ResolutionInfo(resolution.Decision, teacher, resolution.Reason, due.AddHours(16), null, null)
         };
@@ -144,6 +151,7 @@ internal static class ApiExamples
             {
                 Version = 4,
                 ReviewState = ReviewState.CompletedWithoutRemarks,
+                ReviewCompletedBy = vera,
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ViewReview]
             },
             CompletedAt = due.AddDays(1),
@@ -157,7 +165,8 @@ internal static class ApiExamples
             Entries = review.Entries.Select(e => e with
             {
                 Version = 4,
-                ReviewState = ReviewState.CompletedWithoutRemarks
+                ReviewState = ReviewState.CompletedWithoutRemarks,
+                ReviewCompletedBy = e.Reviewer
             }).ToArray(),
             NextDueAt = deadlines.ReworkDueAt,
             AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ViewResult]
@@ -167,11 +176,25 @@ internal static class ApiExamples
                 Version = 6,
                 LatestVersionNumber = 2,
                 ReviewState = ReviewState.Completed,
+                ReviewCompletedBy = vera,
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.UploadFile]
             },
             new CycleRef(CycleId, rework.State, rework.Version), assignment, deadlines,
             [new WorkVersionInfo(Id(21), 2, "report-v2.pdf", 248012, Artifact.PdfMediaType,
-                due.AddDays(4), mila, false), card.ReviewVersion], [accepted.Remark]);
+                due.AddDays(4), mila, false), card.ReviewVersion], [accepted.Remark], []);
+        var replacement = new ReplacementInput(revised.Summary.Version, AssignmentRole.Reviewer, ivan.Id,
+            "Вера не сможет проверить исправления.");
+        var replaced = revised with
+        {
+            Summary = revised.Summary with
+            {
+                Version = revised.Summary.Version + 1, Reviewer = ivan, Roles = [Role.Teacher],
+                AssignmentReason = replacement.Reason,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
+            },
+            Replacements = [new ReplacementInfo(revised.Summary.Version + 1, replacement.Role, vera, ivan,
+                teacher, due.AddDays(5), replacement.Reason)]
+        };
         var reassignment = new ReassignInput(accepted.Version, "Олег занят проверкой другой работы.",
             mila.Id, deadlines.ReworkDueAt);
         var reassigned = accepted with
@@ -220,7 +243,7 @@ internal static class ApiExamples
             Entry = returned.Entry with
             {
                 Roles = [Role.Teacher], AssignmentReason = reason,
-                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
             },
             Remark = returned.Remark with { State = RemarkState.Rejected, TaskActive = false },
             Task = returned.Task! with { IsActive = false },
@@ -242,13 +265,14 @@ internal static class ApiExamples
             Version = 7,
             State = CycleState.Completed,
             Counts = new Counts(2, 2, 2, 1, 0, 1),
-            Entries = [rework.Entries[0] with
+            Entries = rework.Entries.Select((e, index) => e with
             {
-                Version = revised.Summary.Version,
-                LatestVersionNumber = 2,
-                RemarkCount = 1,
-                ReviewState = ReviewState.Completed
-            }, rework.Entries[1]],
+                Version = index == 0 ? revised.Summary.Version : e.Version,
+                LatestVersionNumber = index == 0 ? 2 : 1,
+                RemarkCount = index == 0 ? 1 : 0,
+                ReviewState = index == 0 ? ReviewState.Completed : e.ReviewState,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
+            }).ToArray(),
             NextDueAt = null,
             AllowedActions = [AllowedAction.ViewResult]
         };
@@ -296,6 +320,7 @@ internal static class ApiExamples
             ["getCycleResult"] = new(new CycleResult(new CycleRef(CycleId, closed.State, closed.Version),
                 assignment, closed.Counts, closed.Entries, [], due.AddDays(6), [])),
             ["getEntry"] = new(revised),
+            ["replaceAssignment"] = new(replaced, replacement),
             ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
             ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
                 Artifact.PdfMediaType, ArtifactState.Ready, null)),
@@ -310,6 +335,7 @@ internal static class ApiExamples
         {
             "createCycle" or "updateSettings" => "criteria[0].title",
             "replaceEntries" => "entries[0].reviewerId",
+            "replaceAssignment" => "userId",
             "getAssignment" => "assignmentId",
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
