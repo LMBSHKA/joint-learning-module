@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(28, operations.Count);
+        Assert.Equal(29, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -66,7 +66,10 @@ public class ApiExamplesTests
         }
         var result = Response(operations["getCycleResult"], "200").GetProperty("example").Deserialize<CycleResult>(Workflow.Json)!;
         Assert.Equal(CycleState.Completed, result.Cycle.State);
-        Assert.Equal(new Counts(2, 2, 2), result.Counts);
+        Assert.Equal(new Counts(2, 2, 2, 1, 0, 1), result.Counts);
+        var confirmed = Response(operations["confirmAttempt"], "200").GetProperty("example");
+        Assert.Equal("confirmed", confirmed.GetProperty("remark").GetProperty("state").GetString());
+        Assert.Equal("confirmed", confirmed.GetProperty("attempts")[0].GetProperty("state").GetString());
         var publish = operations["publishRemark"];
         var key = publish.GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("in").GetString() == "header");
         Assert.True(key.GetProperty("required").GetBoolean());

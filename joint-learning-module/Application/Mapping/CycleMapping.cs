@@ -24,7 +24,8 @@ internal static class CycleMapping
     internal static Counts ToCounts(this IReadOnlyCollection<ReviewEntry> entries) =>
         new(entries.Count, entries.Count(e => e.Versions.Count > 0),
             entries.Count(e => e.CurrentCompletion() != null),
-            entries.Sum(e => e.Remarks.Count), entries.Sum(e => e.Remarks.Count(r => r.IsOpen())));
+            entries.Sum(e => e.Remarks.Count), entries.Sum(e => e.Remarks.Count(r => r.IsOpen())),
+            entries.Sum(e => e.Remarks.Count(r => r.State == RemarkState.Confirmed)));
 
     internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member, Counts counts) =>
         new(cycle.Id, cycle.State, cycle.Version, cycle.Course.ToInfo(), cycle.Assignment.ToRef(),

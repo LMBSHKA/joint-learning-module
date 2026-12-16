@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using Application.DTO.Remarks;
 
@@ -17,6 +18,14 @@ internal static class Corrections
 
     internal static SubmitAttemptInput Input(RemarkCard card) =>
         new(card.Version, card.AvailableVersions[0].Id, "Второй абзац на странице 2");
+
+    internal static string Attempt(Guid remarkId, Guid attemptId) => $"{Remarks.Card(remarkId)}/attempts/{attemptId}";
+
+    internal static async Task<SubmittedAttempt> SubmitCorrectionAsync(this ApiHost api, RemarkCard card)
+    {
+        var response = await api.SignIn("oleg").AttemptAsync(card.Remark.Id, Input(card), Guid.NewGuid());
+        return await response.ReadAsync<SubmittedAttempt>(HttpStatusCode.Created);
+    }
 
     internal static async Task<HttpResponseMessage> AttemptAsync(this HttpClient client, Guid remarkId,
         SubmitAttemptInput input, Guid? key)

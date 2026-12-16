@@ -16,6 +16,7 @@ public sealed class CorrectionService(
     IUnitOfWork unitOfWork,
     ICourseAccessService access,
     IRemarkAccess remarkAccess,
+    IRemarkService remarks,
     IAuditTrail audit,
     TimeProvider clock) : ICorrectionService
 {
@@ -75,6 +76,33 @@ public sealed class CorrectionService(
         // Use the database timestamp precision for the original response and all retries.
         var saved = await unitOfWork.CorrectionAttempts.GetByIdAsync(attempt.Id, ct) ?? throw DomainException.NotFound();
         return saved.ToSubmission();
+    }
+
+    public async Task<RemarkCard> ConfirmAsync(Guid remarkId, Guid attemptId, ConfirmAttemptInput input,
+        CancellationToken ct)
+    {
+        var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
+        var remark = context.Remark;
+        var attempt = remark.Attempts.SingleOrDefault(a => a.Id == attemptId) ?? throw DomainException.NotFound();
+        var actorId = access.Current.Id;
+        if (!AttemptRules.IsIndependentReviewer(context, attempt, actorId))
+            throw DomainException.Forbidden();
+        remark.Advance(input.ExpectedVersion);
+        if (!AttemptRules.CanDecide(context, attempt))
+            throw DomainException.Blocked();
+        var now = clock.GetUtcNow();
+        if (now >= context.Entry.Cycle.ReworkDueAt)
+            throw new DomainException("DEADLINE_EXPIRED", "Срок доработки истёк.");
+
+        attempt.ReviewerAssignmentId = context.Entry.ActiveAssignment()!.Id;
+        attempt.DecidedAt = now;
+        attempt.State = AttemptState.Confirmed;
+        remark.State = RemarkState.Confirmed;
+        audit.Record(context.Entry.Cycle.CourseId, actorId, "remark", remarkId, "confirmAttempt",
+            new { attemptId, attempt.WorkVersionId, attempt.ReviewerAssignmentId, attempt.DecidedAt, remark.Version },
+            fromState: "inReview", toState: "confirmed");
+        await unitOfWork.SaveChangesAsync(ct);
+        return await remarks.GetAsync(remarkId, ct);
     }
 
     private async Task<SubmittedAttempt?> PreviousAsync(Guid remarkId, Guid key, SubmitAttemptInput input,

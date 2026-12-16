@@ -65,7 +65,7 @@ internal static class ApiDocumentation
     {
         var json = context.ApplicationServices.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;
         document.Info.Title = "Рецензия и доработка";
-        document.Info.Description = "В примерах показан сценарий от задания 03 до итогов цикла без замечаний. " +
+        document.Info.Description = "В примерах показаны рецензия без замечаний и цикл с исправлением работы. " +
             "При выполнении замените условные ID, даты и версии значениями из ваших данных.";
         var schema = await context.GetOrCreateSchemaAsync(typeof(ApiError), cancellationToken: cancellationToken);
         // Use the same nullable Issue fields for readiness and transition failures.
@@ -177,6 +177,10 @@ internal static class ApiDocumentation
             case "clarifyRemark":
                 Add("409", stale with { Message = "Обновите данные замечания." }, blocked,
                     new ApiError("DEADLINE_EXPIRED", "Срок этапа истёк.", "0HNC:0001"));
+                break;
+            case "confirmAttempt":
+                Add("409", stale with { Message = "Обновите данные замечания." }, blocked,
+                    new ApiError("DEADLINE_EXPIRED", "Срок доработки истёк.", "0HNC:0001"));
                 break;
             case "submitAttempt":
                 Add("409", stale with { Message = "Обновите данные замечания." }, blocked,

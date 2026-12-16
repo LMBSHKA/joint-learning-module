@@ -4,5 +4,6 @@ public enum AllowedAction
 {
     CreateCycle, OpenCycle, EditSettings, EditEntries, CheckReadiness, Start, OpenReview,
     ViewEntry, UploadFile, SubmitVersion, ViewPdf, ViewReview, CompleteReview,
-    OpenRework, Close, ViewResult, PublishRemark, ClarifyRemark, GetAssignees, AcceptRemark, SubmitAttempt
+    OpenRework, Close, ViewResult, PublishRemark, ClarifyRemark, GetAssignees, AcceptRemark, SubmitAttempt,
+    ConfirmAttempt
 }

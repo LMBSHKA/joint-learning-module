@@ -19,4 +19,10 @@ public sealed class CorrectionsController(ICorrectionService corrections) : Cont
         IdempotencyKey.RequireSingle(Request, key);
         return StatusCode(201, await corrections.SubmitAsync(remarkId, input, key, ct));
     }
+
+    [HttpPost("{attemptId}/confirm", Name = "confirmAttempt")]
+    [EndpointSummary("Подтвердить исправление")]
+    [EndpointDescription("Действующий независимый рецензент на этапе rework до reworkDueAt. Из карточки замечания возьмите remark.id, attempts[].id со статусом pending и version для expectedVersion. Решение относится к workVersionId выбранной попытки. Исполнитель не может подтвердить свою отправку.")]
+    public Task<RemarkCard> Confirm(Guid remarkId, Guid attemptId, ConfirmAttemptInput input, CancellationToken ct) =>
+        corrections.ConfirmAsync(remarkId, attemptId, input, ct);
 }

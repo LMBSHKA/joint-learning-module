@@ -165,10 +165,32 @@ internal static class ApiExamples
         };
         var attempt = new SubmitAttemptInput(correction.Version, correction.AvailableVersions[0].Id,
             "Страница 2, подпись к таблице 1");
+        var confirmed = correction with
+        {
+            Version = correction.Version + 2,
+            Entry = correction.Entry with
+            {
+                Roles = [Role.Reviewer],
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ViewReview]
+            },
+            Remark = correction.Remark with { State = RemarkState.Confirmed },
+            AvailableVersions = [],
+            Attempts = [new AttemptInfo(Id(22), 1, attempt.WorkVersionId, 2, attempt.Location, oleg,
+                due.AddDays(5), AttemptState.Confirmed, vera, due.AddDays(5).AddHours(1), null)],
+            AllowedActions = []
+        };
         var closed = rework with
         {
             Version = 7,
             State = CycleState.Completed,
+            Counts = new Counts(2, 2, 2, 1, 0, 1),
+            Entries = [rework.Entries[0] with
+            {
+                Version = revised.Summary.Version,
+                LatestVersionNumber = 2,
+                RemarkCount = 1,
+                ReviewState = ReviewState.Completed
+            }, rework.Entries[1]],
             NextDueAt = null,
             AllowedActions = [AllowedAction.ViewResult]
         };
@@ -199,6 +221,7 @@ internal static class ApiExamples
             ["getReview"] = new(card),
             ["publishRemark"] = new(remark, publication),
             ["getRemark"] = new(correction),
+            ["confirmAttempt"] = new(confirmed, new ConfirmAttemptInput(correction.Version + 1)),
             ["submitAttempt"] = new(new SubmittedAttempt(Id(22), RemarkId, correction.Version + 1,
                 attempt.WorkVersionId, attempt.Location, due.AddDays(5)), attempt),
             ["clarifyRemark"] = new(clarified, clarification),
@@ -208,7 +231,7 @@ internal static class ApiExamples
             ["openRework"] = new(rework, new OpenReworkInput(review.Version)),
             ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
             ["getCycleResult"] = new(new CycleResult(new CycleRef(CycleId, closed.State, closed.Version),
-                assignment, closed.Counts, closed.Entries, [], due.AddDays(4), [])),
+                assignment, closed.Counts, closed.Entries, [], due.AddDays(6), [])),
             ["getEntry"] = new(revised),
             ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
             ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
@@ -235,6 +258,7 @@ internal static class ApiExamples
             "getAssignees" => "remarkId",
             "acceptRemark" => "assigneeId",
             "submitAttempt" => "workVersionId",
+            "confirmAttempt" => "expectedVersion",
             "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",

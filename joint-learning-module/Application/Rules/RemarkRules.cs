@@ -23,13 +23,17 @@ internal static class RemarkRules
     {
         if (now >= CycleRules.NextDueAt(context.Entry.Cycle))
             return [];
+        var actions = new List<AllowedAction>();
         if (IsAuthor(context, actorId) && CanClarify(context))
-            return [AllowedAction.ClarifyRemark];
+            actions.Add(AllowedAction.ClarifyRemark);
         if (context.Roles.Contains(Role.Coordinator) && CanAccept(context))
-            return [AllowedAction.GetAssignees, AllowedAction.AcceptRemark];
+            actions.AddRange([AllowedAction.GetAssignees, AllowedAction.AcceptRemark]);
         if (AttemptRules.IsAssignee(context, actorId) && AttemptRules.CanSubmit(context) &&
             !AttemptRules.Expired(context, now) && AttemptRules.EligibleVersions(context).Any())
-            return [AllowedAction.SubmitAttempt];
-        return [];
+            actions.Add(AllowedAction.SubmitAttempt);
+        if (context.Remark.Attempts.Any(a => AttemptRules.CanDecide(context, a) &&
+            AttemptRules.IsIndependentReviewer(context, a, actorId)))
+            actions.Add(AllowedAction.ConfirmAttempt);
+        return actions.ToArray();
     }
 }

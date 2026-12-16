@@ -18,6 +18,15 @@ internal static class AttemptRules
     internal static bool Expired(VisibleRemark context, DateTimeOffset now) =>
         now >= context.Entry.Cycle.ReworkDueAt || now >= context.Remark.Task!.DueAt;
 
+    internal static bool IsIndependentReviewer(VisibleRemark context, CorrectionAttempt attempt, Guid actorId) =>
+        context.Roles.Contains(Role.Reviewer) && actorId != attempt.AuthorId &&
+        actorId != context.Remark.Task?.AssigneeId &&
+        !context.Entry.Versions.Any(v => v.Id == attempt.WorkVersionId && v.AuthorId == actorId);
+
+    internal static bool CanDecide(VisibleRemark context, CorrectionAttempt attempt) =>
+        context.Entry.Cycle is { State: CycleState.Rework, Course.ClosedAt: null, ClosedAt: null } &&
+        context.Remark is { State: RemarkState.InReview, Task: not null } && attempt.State == AttemptState.Pending;
+
     internal static IEnumerable<WorkVersion> EligibleVersions(VisibleRemark context)
     {
         var entry = context.Entry;
