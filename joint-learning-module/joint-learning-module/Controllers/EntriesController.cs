@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Net.Http.Headers;
 using Models.Entities;
-using Models.Exceptions;
 
 namespace Review.Api.Controllers;
 
@@ -19,8 +18,7 @@ public sealed class EntriesController(IEntryService entries) : ControllerBase
     public async Task<ActionResult<Entry>> Submit(Guid entryId, SubmitVersionInput input,
         [FromHeader(Name = "Idempotency-Key"), BindRequired] Guid key, CancellationToken ct)
     {
-        if (key == Guid.Empty || Request.Headers["Idempotency-Key"].Count != 1)
-            throw DomainException.Invalid(new() { ["Idempotency-Key"] = ["Передайте один UUID операции."] });
+        IdempotencyKey.RequireSingle(Request, key);
         return StatusCode(201, await entries.SubmitAsync(entryId, input, key, ct));
     }
 

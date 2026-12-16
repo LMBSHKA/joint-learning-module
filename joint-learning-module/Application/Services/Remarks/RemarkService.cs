@@ -134,9 +134,13 @@ public sealed class RemarkService(
         var now = clock.GetUtcNow();
         var hasReadyUpload = roles.Contains(Role.Coordinator) && SubmissionRules.CanSubmit(cycle, entry, entry.Versions.Count > 0)
             && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
+        var actions = RemarkRules.Actions(context, access.Current.Id, now);
+        var available = actions.Contains(AllowedAction.SubmitAttempt)
+            ? AttemptRules.EligibleVersions(context).Select(v => v.ToInfo(entry.ReviewVersionId)).ToArray()
+            : [];
         return new RemarkCard(entry.ToRemarks(now).Single(r => r.Id == remarkId), remark.Version,
             views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(), remark.WorkVersionId,
             author, remark.Justification, remark.PublishedAt, clarifications,
-            remark.ToTask(now), RemarkRules.Actions(context, access.Current.Id, now));
+            remark.ToTask(now), available, remark.ToAttempts(entry), actions);
     }
 }

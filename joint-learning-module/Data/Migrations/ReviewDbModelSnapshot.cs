@@ -200,6 +200,81 @@ namespace Data.Migrations
                     b.ToTable("audit_log");
                 });
 
+            modelBuilder.Entity("Models.Entities.CorrectionAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<int>("ExpectedVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("expected_version");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("location");
+
+                    b.Property<Guid>("RemarkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("remark_id");
+
+                    b.Property<string>("ReturnReason")
+                        .HasColumnType("text")
+                        .HasColumnName("return_reason");
+
+                    b.Property<Guid>("ReviewEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_entry_id");
+
+                    b.Property<Guid?>("ReviewerAssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_assignment_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("WorkVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_version_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RemarkId")
+                        .IsUnique()
+                        .HasFilter("state = 'Pending'");
+
+                    b.HasIndex("AuthorId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("RemarkId", "ReviewEntryId");
+
+                    b.HasIndex("ReviewerAssignmentId", "ReviewEntryId");
+
+                    b.HasIndex("WorkVersionId", "ReviewEntryId");
+
+                    b.ToTable("correction_attempts");
+                });
+
             modelBuilder.Entity("Models.Entities.Course", b =>
                 {
                     b.Property<Guid>("Id")
@@ -820,6 +895,39 @@ namespace Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Models.Entities.CorrectionAttempt", b =>
+                {
+                    b.HasOne("Models.Entities.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.Remark", null)
+                        .WithMany("Attempts")
+                        .HasForeignKey("RemarkId", "ReviewEntryId")
+                        .HasPrincipalKey("Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.ReviewerAssignment", "ReviewerAssignment")
+                        .WithMany()
+                        .HasForeignKey("ReviewerAssignmentId", "ReviewEntryId")
+                        .HasPrincipalKey("Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Models.Entities.WorkVersion", null)
+                        .WithMany()
+                        .HasForeignKey("WorkVersionId", "ReviewEntryId")
+                        .HasPrincipalKey("Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("ReviewerAssignment");
+                });
+
             modelBuilder.Entity("Models.Entities.CourseMembership", b =>
                 {
                     b.HasOne("Models.Entities.Course", "Course")
@@ -1063,6 +1171,8 @@ namespace Data.Migrations
 
             modelBuilder.Entity("Models.Entities.Remark", b =>
                 {
+                    b.Navigation("Attempts");
+
                     b.Navigation("Task");
                 });
 

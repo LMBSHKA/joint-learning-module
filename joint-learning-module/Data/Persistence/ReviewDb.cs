@@ -23,6 +23,7 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<ReviewCompletion> ReviewCompletions => Set<ReviewCompletion>();
     public DbSet<Remark> Remarks => Set<Remark>();
     public DbSet<RemarkTask> RemarkTasks => Set<RemarkTask>();
+    public DbSet<CorrectionAttempt> CorrectionAttempts => Set<CorrectionAttempt>();
 
     public DbSet<WorkVersion> WorkVersions => Set<WorkVersion>();
     public DbSet<Artifact> Artifacts => Set<Artifact>();
@@ -114,6 +115,20 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         var tasks = model.Entity<RemarkTask>();
         tasks.HasOne<Remark>().WithOne(r => r.Task).HasForeignKey<RemarkTask>(t => t.RemarkId);
         tasks.HasOne<User>().WithMany().HasForeignKey(t => t.CreatedBy);
+
+        var attempts = model.Entity<CorrectionAttempt>();
+        attempts.Property(a => a.State).HasConversion<string>();
+        attempts.HasIndex(a => a.RemarkId).IsUnique().HasFilter("state = 'Pending'");
+        attempts.HasIndex(a => new { a.AuthorId, a.IdempotencyKey }).IsUnique();
+        attempts.HasOne<Remark>().WithMany(r => r.Attempts)
+            .HasForeignKey(a => new { a.RemarkId, a.ReviewEntryId })
+            .HasPrincipalKey(r => new { r.Id, r.ReviewEntryId });
+        attempts.HasOne<WorkVersion>().WithMany()
+            .HasForeignKey(a => new { a.WorkVersionId, a.ReviewEntryId })
+            .HasPrincipalKey(v => new { v.Id, v.ReviewEntryId });
+        attempts.HasOne(a => a.ReviewerAssignment).WithMany()
+            .HasForeignKey(a => new { a.ReviewerAssignmentId, a.ReviewEntryId })
+            .HasPrincipalKey(r => new { r.Id, r.ReviewEntryId });
 
         var artifacts = model.Entity<Artifact>();
         artifacts.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);

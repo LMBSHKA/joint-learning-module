@@ -27,6 +27,9 @@ internal static class RemarkRules
             return [AllowedAction.ClarifyRemark];
         if (context.Roles.Contains(Role.Coordinator) && CanAccept(context))
             return [AllowedAction.GetAssignees, AllowedAction.AcceptRemark];
+        if (AttemptRules.IsAssignee(context, actorId) && AttemptRules.CanSubmit(context) &&
+            !AttemptRules.Expired(context, now) && AttemptRules.EligibleVersions(context).Any())
+            return [AllowedAction.SubmitAttempt];
         return [];
     }
 }

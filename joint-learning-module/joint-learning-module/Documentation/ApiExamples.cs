@@ -97,7 +97,7 @@ internal static class ApiExamples
             "Не указано число участников опроса.", "Без размера выборки нельзя оценить выводы.");
         var remark = new RemarkCard(new RemarkSummary(RemarkId, 1, RemarkState.New, review.Criteria[0],
                 publication.Problem, null, null, false), 1, assigned with { Version = 4, RemarkCount = 1 },
-            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null,
+            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, [], [],
             [AllowedAction.ClarifyRemark]);
         var clarification = new ClarificationInput(remark.Version, "Укажите размер выборки рядом с таблицей на странице 2.");
         var clarified = remark with
@@ -152,6 +152,19 @@ internal static class ApiExamples
             new CycleRef(CycleId, rework.State, rework.Version), assignment, deadlines,
             [new WorkVersionInfo(Id(21), 2, "report-v2.pdf", 248012, Artifact.PdfMediaType,
                 due.AddDays(4), mila, false), card.ReviewVersion], [accepted.Remark]);
+        var correction = accepted with
+        {
+            Cycle = revised.Cycle,
+            Entry = revised.Summary with
+            {
+                Roles = [Role.Member, Role.Assignee],
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
+            },
+            AvailableVersions = [revised.Versions[0]],
+            AllowedActions = [AllowedAction.SubmitAttempt]
+        };
+        var attempt = new SubmitAttemptInput(correction.Version, correction.AvailableVersions[0].Id,
+            "Страница 2, подпись к таблице 1");
         var closed = rework with
         {
             Version = 7,
@@ -185,7 +198,9 @@ internal static class ApiExamples
             ["openReview"] = new(review, new OpenReviewInput(4)),
             ["getReview"] = new(card),
             ["publishRemark"] = new(remark, publication),
-            ["getRemark"] = new(clarified),
+            ["getRemark"] = new(correction),
+            ["submitAttempt"] = new(new SubmittedAttempt(Id(22), RemarkId, correction.Version + 1,
+                attempt.WorkVersionId, attempt.Location, due.AddDays(5)), attempt),
             ["clarifyRemark"] = new(clarified, clarification),
             ["getAssignees"] = new(new AssigneeOptions(RemarkId, clarified.Version, [mila, oleg], deadlines.ReworkDueAt)),
             ["acceptRemark"] = new(accepted, acceptance),
@@ -219,6 +234,7 @@ internal static class ApiExamples
             "clarifyRemark" => "text",
             "getAssignees" => "remarkId",
             "acceptRemark" => "assigneeId",
+            "submitAttempt" => "workVersionId",
             "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",

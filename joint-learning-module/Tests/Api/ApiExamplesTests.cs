@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(27, operations.Count);
+        Assert.Equal(28, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -80,6 +80,14 @@ public class ApiExamplesTests
         var task = Response(operations["acceptRemark"], "200").GetProperty("example").GetProperty("task");
         Assert.Equal(candidates.GetProperty("assignees")[1].GetProperty("id").GetGuid(),
             task.GetProperty("assignee").GetProperty("id").GetGuid());
+        var eligible = Response(operations["getRemark"], "200").GetProperty("example").GetProperty("availableVersions");
+        var correction = operations["submitAttempt"];
+        Assert.Equal(eligible[0].GetProperty("id").GetGuid(),
+            Response(correction, "201").GetProperty("example").GetProperty("workVersionId").GetGuid());
+        Assert.Contains(correction.GetProperty("parameters").EnumerateArray(),
+            p => p.GetProperty("name").GetString() == "Idempotency-Key" && p.GetProperty("required").GetBoolean());
+        foreach (var code in new[] { "DEADLINE_EXPIRED", "VERSION_CONFLICT", "IDEMPOTENCY_CONFLICT", "TRANSITION_BLOCKED" })
+            Assert.Equal(code, Conflict(correction, code).GetProperty("code").GetString());
     }
 
     [Fact]

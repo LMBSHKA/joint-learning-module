@@ -50,8 +50,13 @@ internal static class ApiDocumentation
             clarification.MinLength = 1;
             clarification.MaxLength = 2000;
         }
+        if (type == typeof(SubmitAttemptInput) && schema.Properties?["location"] is OpenApiSchema location)
+        {
+            location.MinLength = 1;
+            location.MaxLength = 2000;
+        }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для уточнения и принятия — version карточки замечания. При конфликте перечитайте объект.";
+            schema.Description = "Для сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -89,7 +94,7 @@ internal static class ApiDocumentation
                 if (example.Request != null)
                     operation.RequestBody!.Content!["application/json"].Example = JsonSerializer.SerializeToNode(example.Request, json);
             }
-            if (operation.OperationId is "submitVersion" or "publishRemark")
+            if (operation.OperationId is "submitVersion" or "publishRemark" or "submitAttempt")
             {
                 var key = operation.Parameters!.OfType<OpenApiParameter>().Single(p => p.In == ParameterLocation.Header);
                 key.Required = true;
@@ -172,6 +177,11 @@ internal static class ApiDocumentation
             case "clarifyRemark":
                 Add("409", stale with { Message = "Обновите данные замечания." }, blocked,
                     new ApiError("DEADLINE_EXPIRED", "Срок этапа истёк.", "0HNC:0001"));
+                break;
+            case "submitAttempt":
+                Add("409", stale with { Message = "Обновите данные замечания." }, blocked,
+                    new ApiError("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другого запроса.", "0HNC:0001"),
+                    new ApiError("DEADLINE_EXPIRED", "Срок задачи или этапа доработки истёк.", "0HNC:0001"));
                 break;
             case "publishRemark":
                 Add("409", stale with { Message = "Обновите данные работы." }, blocked,

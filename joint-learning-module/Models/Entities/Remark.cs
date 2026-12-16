@@ -19,6 +19,7 @@ public class Remark : IVersioned
     public DateTimeOffset PublishedAt { get; init; }
     public RemarkState State { get; set; }
     public RemarkTask? Task { get; set; }
+    public List<CorrectionAttempt> Attempts { get; } = [];
     public int Version { get; set; } = 1;
     public Guid IdempotencyKey { get; init; }
     public int ExpectedVersion { get; init; }

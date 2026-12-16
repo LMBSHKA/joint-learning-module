@@ -9,6 +9,18 @@ namespace Application.Mapping;
 
 internal static class RemarkMapping
 {
+    internal static SubmittedAttempt ToSubmission(this CorrectionAttempt attempt) =>
+        new(attempt.Id, attempt.RemarkId, attempt.ExpectedVersion + 1, attempt.WorkVersionId, attempt.Location,
+            attempt.SubmittedAt);
+
+    internal static AttemptInfo[] ToAttempts(this Remark remark, ReviewEntry entry) =>
+        remark.Attempts.OrderBy(a => a.SubmittedAt).ThenBy(a => a.Id)
+            .Select((a, index) => new AttemptInfo(a.Id, index + 1, a.WorkVersionId,
+                entry.Versions.Single(v => v.Id == a.WorkVersionId).Number, a.Location,
+                new UserInfo(a.AuthorId, a.Author.DisplayName), a.SubmittedAt, a.State,
+                a.ReviewerAssignment?.Reviewer is { } reviewer ? new UserInfo(reviewer.Id, reviewer.DisplayName) : null,
+                a.DecidedAt, a.ReturnReason)).ToArray();
+
     internal static RemarkTaskInfo? ToTask(this Remark remark, DateTimeOffset now)
     {
         var task = remark.Task;

@@ -43,6 +43,7 @@ internal static class ModuleServiceCollectionExtensions
         services.AddScoped<IRemarkService, RemarkService>();
         services.AddScoped<IRemarkAccess, RemarkAccess>();
         services.AddScoped<IRemarkTaskService, RemarkTaskService>();
+        services.AddScoped<ICorrectionService, CorrectionService>();
         services.AddScoped<IArtifactService, ArtifactService>();
         return services;
     }

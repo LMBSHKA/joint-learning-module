@@ -89,6 +89,26 @@ public class DataTests
     }
 
     [Fact]
+    public async Task AttemptUpgradePreservesAssignedTaskAndAllowsFirstSubmission()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var api = await ApiHost.StartAsync(database: database);
+        var card = await api.PrepareAttemptAsync(database);
+        await using var db = database.Open();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.MigrateAsync("AddRemarkTasks");
+            await db.Database.MigrateAsync();
+        }
+        Assert.False(await db.CorrectionAttempts.AnyAsync());
+        Assert.Equal(card.Task!.Id, (await db.RemarkTasks.SingleAsync()).Id);
+        var response = await api.Client.AttemptAsync(card.Remark.Id, Corrections.Input(card), Guid.NewGuid());
+        Assert.Equal(System.Net.HttpStatusCode.Created, response.StatusCode);
+        var attempt = await db.CorrectionAttempts.SingleAsync();
+        Assert.Equal(card.AvailableVersions[0].Id, attempt.WorkVersionId);
+    }
+
+    [Fact]
     public void PostgreSqlCanGenerateWorkVersionUpgradeAndRollback()
     {
         var options = new DbContextOptionsBuilder<ReviewDb>().UseNpgsql().Options;

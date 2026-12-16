@@ -17,6 +17,7 @@ public interface IUnitOfWork
     IRepository<ReviewerAssignment> ReviewerAssignments { get; }
     IWorkVersionRepository WorkVersions { get; }
     IRemarkRepository Remarks { get; }
+    ICorrectionAttemptRepository CorrectionAttempts { get; }
     IArtifactRepository Artifacts { get; }
     IRepository<AuditEntry> AuditLog { get; }
 

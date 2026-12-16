@@ -3,7 +3,6 @@ using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Models.Exceptions;
 
 namespace Review.Api.Controllers;
 
@@ -17,14 +16,13 @@ public sealed class RemarksController(IRemarkService remarks) : ControllerBase
     public async Task<ActionResult<RemarkCard>> Publish(Guid entryId, PublishRemarkInput input,
         [FromHeader(Name = "Idempotency-Key"), BindRequired] Guid key, CancellationToken ct)
     {
-        if (key == Guid.Empty || Request.Headers["Idempotency-Key"].Count != 1)
-            throw DomainException.Invalid(new() { ["Idempotency-Key"] = ["Передайте один UUID операции."] });
+        IdempotencyKey.RequireSingle(Request, key);
         return StatusCode(201, await remarks.PublishAsync(entryId, input, key, ct));
     }
 
     [HttpGet(Name = "getRemark")]
     [EndpointSummary("Открыть замечание")]
-    [EndpointDescription("Преподаватель, участник команды авторов или назначенный рецензент с момента публикации. Возьмите remarks[].id из карточки работы или рецензии. reviewVersionId указывает на проверявшуюся версию.")]
+    [EndpointDescription("Преподаватель, участник команды авторов или назначенный рецензент с момента публикации. Возьмите remarks[].id из карточки работы или рецензии. reviewVersionId указывает на проверявшуюся версию. В attempts доступна история отправок. availableVersions заполняется только для исполнителя, которому разрешено предъявить исправление.")]
     public Task<RemarkCard> Get(Guid remarkId, CancellationToken ct) => remarks.GetAsync(remarkId, ct);
 
     [HttpPost("clarifications", Name = "clarifyRemark")]
