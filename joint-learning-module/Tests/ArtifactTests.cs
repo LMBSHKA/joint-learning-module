@@ -80,6 +80,9 @@ public class ArtifactTests
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await UploadAsync(client, entry.Id, Pdf, "a.txt")).StatusCode);
         Assert.Equal(HttpStatusCode.UnsupportedMediaType,
             (await UploadAsync(client, entry.Id, Pdf, mediaType: "text/plain")).StatusCode);
+        var longName = await (await UploadAsync(client, entry.Id, Pdf, new string('x', 197) + ".pdf"))
+            .ReadAsync<JsonElement>(HttpStatusCode.BadRequest);
+        Assert.True(longName.GetProperty("errors").TryGetProperty("file", out _));
         var oversized = await UploadAsync(client, entry.Id, new byte[Artifact.MaxSize + 1]);
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, oversized.StatusCode);
         Assert.Contains("FILE_TOO_LARGE", await oversized.Content.ReadAsStringAsync());
@@ -90,7 +93,7 @@ public class ArtifactTests
 
         var exact = new byte[Artifact.MaxSize];
         Pdf.CopyTo(exact, 0);
-        Assert.Equal(HttpStatusCode.Accepted, (await UploadAsync(client, entry.Id, exact)).StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await UploadAsync(client, entry.Id, exact, new string('x', 196) + ".pdf")).StatusCode);
         await using var db = database.Open();
         Assert.Equal(Artifact.MaxSize, (await db.Artifacts.SingleAsync()).SizeBytes);
     }

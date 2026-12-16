@@ -63,7 +63,7 @@ public sealed class DraftService(ReviewDb db, CourseAccessService access, CycleV
         cycle.Criteria.Clear();
         ApplySettings(cycle, new SettingsInput(input.Deadlines, input.Criteria));
         db.ReviewCriteria.AddRange(cycle.Criteria);
-        audit.Record(cycle.CourseId, (await access.CurrentAsync(ct)).Id, "cycle", cycle.Id, "editSettings",
+        audit.Record(cycle.CourseId, access.Current.Id, "cycle", cycle.Id, "editSettings",
             new { previous, Deadlines = cycle.ToDeadlines(), Criteria = cycle.ToCriteria() });
         await audit.SaveAsync(ct);
         await transaction.CommitAsync(ct);
@@ -101,10 +101,10 @@ public sealed class DraftService(ReviewDb db, CourseAccessService access, CycleV
             }
             if (item.Position is < 1 or > 5 || !positions.Add(item.Position))
                 errors[$"criteria[{i}].position"] = ["Укажите уникальную позицию от 1 до 5."];
-            if (string.IsNullOrWhiteSpace(item.Title) || item.Title.Trim().Length > 200)
+            if (!InputText.IsValid(item.Title, 200))
                 errors[$"criteria[{i}].title"] = ["Укажите название от 1 до 200 символов."];
-            if (item.Description != null && string.IsNullOrWhiteSpace(item.Description))
-                errors[$"criteria[{i}].description"] = ["Заполните или уберите описание."];
+            if (item.Description != null && !InputText.IsValid(item.Description, 2000))
+                errors[$"criteria[{i}].description"] = ["Укажите описание от 1 до 2000 символов или уберите его."];
 
             cycle.Criteria.Add(new ReviewCriterion
             {

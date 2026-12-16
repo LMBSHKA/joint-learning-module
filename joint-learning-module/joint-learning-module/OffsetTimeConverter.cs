@@ -10,7 +10,8 @@ internal sealed class OffsetTimeConverter : JsonConverter<DateTimeOffset>
         if (reader.TokenType != JsonTokenType.String || !reader.TryGetDateTimeOffset(out var value))
             throw new JsonException();
         var text = reader.GetString()!;
-        if (!text.EndsWith('Z') && (text.Length < 6 || text[^6] is not ('+' or '-')))
+        var hasOffset = text.EndsWith('Z') || (text[^6] is '+' or '-' && text[^3] == ':');
+        if (!text.Contains('T') || !hasOffset)
             throw new JsonException();
         return value.ToUniversalTime();
     }

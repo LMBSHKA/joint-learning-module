@@ -9,7 +9,7 @@ public sealed class CourseService(ReviewDb db, CourseAccessService access, Cycle
 {
     public async Task<Me> GetMeAsync(CancellationToken ct)
     {
-        var user = await access.CurrentAsync(ct);
+        var user = access.Current;
         var memberships = await access.ActiveMembers.Include(m => m.Course)
             .Where(m => m.UserId == user.Id).OrderBy(m => m.Course.Title).ThenBy(m => m.Id).ToArrayAsync(ct);
         var teams = await access.ActiveTeams.Where(m => m.UserId == user.Id)
@@ -23,7 +23,7 @@ public sealed class CourseService(ReviewDb db, CourseAccessService access, Cycle
 
     public async Task<AssignmentCard> GetAssignmentAsync(Guid assignmentId, CancellationToken ct)
     {
-        var user = await access.CurrentAsync(ct);
+        var user = access.Current;
         var assignment = await db.Assignments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == assignmentId, ct)
             ?? throw DomainException.NotFound();
         var member = await access.RequireAsync(assignment.CourseId, ct);

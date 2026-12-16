@@ -33,6 +33,25 @@ public class CourseTests
     }
 
     [Fact]
+    public async Task DisabledSessionIsRejectedBeforeLookingUpAnyCycle()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var api = await ApiHost.StartAsync(database: database);
+        var client = api.SignIn("teacher");
+        var draft = await client.CreateAsync();
+        await using var db = database.Open();
+        await db.Users.Where(u => u.Subject == "demo:teacher").ExecuteUpdateAsync(s => s.SetProperty(u => u.Active, false));
+
+        foreach (var id in new[] { draft.Cycle.Id, Guid.NewGuid() })
+        foreach (var suffix in new[] { "", "/settings", "/readiness?action=start" })
+        {
+            var response = await (await client.GetAsync(Workflow.Cycle(id) + suffix))
+                .ReadAsync<JsonElement>(HttpStatusCode.Unauthorized);
+            Assert.Equal("SESSION_EXPIRED", response.GetProperty("code").GetString());
+        }
+    }
+
+    [Fact]
     public async Task AssignmentVisibilityUsesActiveCourseAndTeamMemberships()
     {
         await using var database = await TestDatabase.CreateAsync();

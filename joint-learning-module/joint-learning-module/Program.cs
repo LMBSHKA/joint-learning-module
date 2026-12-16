@@ -36,9 +36,6 @@ public static class Program
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddAuthentication("Bearer")
             .AddScheme<AuthenticationSchemeOptions, SessionHandler>("Bearer", _ => { });
-        builder.Services.AddHttpContextAccessor();
-        builder.Services.AddScoped(provider => new LocalSession(
-            provider.GetRequiredService<IHttpContextAccessor>().HttpContext!.User.Identity!.Name!));
         builder.Services.AddScoped<CourseAccessService>();
         builder.Services.AddScoped<CourseService>();
         builder.Services.AddScoped<AuditTrail>();

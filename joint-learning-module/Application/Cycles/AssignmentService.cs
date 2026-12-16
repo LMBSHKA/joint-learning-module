@@ -52,7 +52,7 @@ public sealed class AssignmentService(ReviewDb db, DraftService drafts, CourseAc
         // Release the partial unique index before inserting replacement assignments.
         await audit.SaveAsync(ct);
         db.ReviewerAssignments.AddRange(assignments);
-        audit.Record(cycle.CourseId, (await access.CurrentAsync(ct)).Id, "cycle", cycleId,
+        audit.Record(cycle.CourseId, access.Current.Id, "cycle", cycleId,
             "editEntries", new { previous, input.Entries });
         await audit.SaveAsync(ct);
         var settings = await views.SettingsAsync(cycle, ct);
@@ -80,7 +80,7 @@ public sealed class AssignmentService(ReviewDb db, DraftService drafts, CourseAc
                 errors[$"{field}.coordinatorId"] = ["Координатор должен входить в команду авторов."];
             if (!roster.CanReview(item.TeamId, item.ReviewerId))
                 errors[$"{field}.reviewerId"] = ["Выберите рецензента из другой команды этого курса."];
-            if (string.IsNullOrWhiteSpace(item.Reason) || item.Reason.Trim().Length > 2000)
+            if (!InputText.IsValid(item.Reason, 2000))
                 errors[$"{field}.reason"] = ["Укажите основание от 1 до 2000 символов."];
         }
         if (errors.Count != 0)

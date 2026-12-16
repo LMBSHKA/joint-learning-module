@@ -19,6 +19,8 @@ public sealed class ArtifactService(ReviewDb db, CourseAccessService access, IPd
             throw DomainException.FileTooLarge();
         if (length == 0)
             throw DomainException.Invalid(new() { ["file"] = ["Выберите непустой файл."] });
+        if (!InputText.IsValid(filename, 200))
+            throw DomainException.Invalid(new() { ["file"] = ["Укажите имя файла от 1 до 200 символов."] });
         if (!Artifact.PdfMediaType.Equals(mediaType, StringComparison.OrdinalIgnoreCase)
             || !filename.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
             || filename.Any(char.IsControl))
@@ -58,7 +60,7 @@ public sealed class ArtifactService(ReviewDb db, CourseAccessService access, IPd
 
     private async Task<ReviewEntry> RequireCoordinatorAsync(Guid entryId, CancellationToken ct)
     {
-        var actor = await access.CurrentAsync(ct);
+        var actor = access.Current;
         var entry = await db.ReviewEntries.AsNoTracking().Include(e => e.Cycle)
             .SingleOrDefaultAsync(e => e.Id == entryId, ct) ?? throw DomainException.NotFound();
         var member = await access.RequireAsync(entry.Cycle.CourseId, ct);
