@@ -33,7 +33,7 @@ internal static class RemarkRules
             actions.Add(AllowedAction.SubmitAttempt);
         if (context.Remark.Attempts.Any(a => AttemptRules.CanDecide(context, a) &&
             AttemptRules.IsIndependentReviewer(context, a, actorId)))
-            actions.Add(AllowedAction.ConfirmAttempt);
+            actions.AddRange([AllowedAction.ConfirmAttempt, AllowedAction.ReturnAttempt]);
         return actions.ToArray();
     }
 }

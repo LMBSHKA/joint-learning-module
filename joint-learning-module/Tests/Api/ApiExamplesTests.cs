@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(29, operations.Count);
+        Assert.Equal(30, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -69,7 +69,14 @@ public class ApiExamplesTests
         Assert.Equal(new Counts(2, 2, 2, 1, 0, 1), result.Counts);
         var confirmed = Response(operations["confirmAttempt"], "200").GetProperty("example");
         Assert.Equal("confirmed", confirmed.GetProperty("remark").GetProperty("state").GetString());
-        Assert.Equal("confirmed", confirmed.GetProperty("attempts")[0].GetProperty("state").GetString());
+        var returned = Response(operations["returnAttempt"], "200").GetProperty("example");
+        Assert.Equal("accepted", returned.GetProperty("remark").GetProperty("state").GetString());
+        var attempts = confirmed.GetProperty("attempts");
+        Assert.Equal("returned", attempts[0].GetProperty("state").GetString());
+        Assert.Equal(returned.GetProperty("attempts")[0].GetProperty("returnReason").GetString(),
+            attempts[0].GetProperty("returnReason").GetString());
+        Assert.Equal("confirmed", attempts[1].GetProperty("state").GetString());
+        Assert.Equal(attempts[0].GetProperty("workVersionId").GetGuid(), attempts[1].GetProperty("workVersionId").GetGuid());
         var publish = operations["publishRemark"];
         var key = publish.GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("in").GetString() == "header");
         Assert.True(key.GetProperty("required").GetBoolean());

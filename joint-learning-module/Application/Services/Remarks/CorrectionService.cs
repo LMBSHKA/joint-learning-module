@@ -78,7 +78,14 @@ public sealed class CorrectionService(
         return saved.ToSubmission();
     }
 
-    public async Task<RemarkCard> ConfirmAsync(Guid remarkId, Guid attemptId, ConfirmAttemptInput input,
+    public Task<RemarkCard> ConfirmAsync(Guid remarkId, Guid attemptId, ConfirmAttemptInput input, CancellationToken ct) =>
+        DecideAsync(remarkId, attemptId, input.ExpectedVersion, AttemptState.Confirmed, null, ct);
+
+    public Task<RemarkCard> ReturnAsync(Guid remarkId, Guid attemptId, ReturnAttemptInput input, CancellationToken ct) =>
+        DecideAsync(remarkId, attemptId, input.ExpectedVersion, AttemptState.Returned, input.Reason, ct);
+
+    private async Task<RemarkCard> DecideAsync(Guid remarkId, Guid attemptId, int expectedVersion,
+        AttemptState decision, string? reason,
         CancellationToken ct)
     {
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
@@ -87,20 +94,26 @@ public sealed class CorrectionService(
         var actorId = access.Current.Id;
         if (!AttemptRules.IsIndependentReviewer(context, attempt, actorId))
             throw DomainException.Forbidden();
-        remark.Advance(input.ExpectedVersion);
+        remark.Advance(expectedVersion);
         if (!AttemptRules.CanDecide(context, attempt))
             throw DomainException.Blocked();
         var now = clock.GetUtcNow();
         if (now >= context.Entry.Cycle.ReworkDueAt)
             throw new DomainException("DEADLINE_EXPIRED", "Срок доработки истёк.");
 
+        var returned = decision == AttemptState.Returned;
+        if (returned && !InputText.IsValid(reason, 2000))
+            throw DomainException.Invalid(new() { ["reason"] = ["Укажите причину возврата в пределах 2000 символов."] });
+
         attempt.ReviewerAssignmentId = context.Entry.ActiveAssignment()!.Id;
         attempt.DecidedAt = now;
-        attempt.State = AttemptState.Confirmed;
-        remark.State = RemarkState.Confirmed;
-        audit.Record(context.Entry.Cycle.CourseId, actorId, "remark", remarkId, "confirmAttempt",
+        attempt.State = decision;
+        attempt.ReturnReason = reason?.Trim();
+        remark.State = returned ? RemarkState.Accepted : RemarkState.Confirmed;
+        audit.Record(context.Entry.Cycle.CourseId, actorId, "remark", remarkId,
+            returned ? "returnAttempt" : "confirmAttempt",
             new { attemptId, attempt.WorkVersionId, attempt.ReviewerAssignmentId, attempt.DecidedAt, remark.Version },
-            fromState: "inReview", toState: "confirmed");
+            reason: attempt.ReturnReason, fromState: "inReview", toState: returned ? "accepted" : "confirmed");
         await unitOfWork.SaveChangesAsync(ct);
         return await remarks.GetAsync(remarkId, ct);
     }

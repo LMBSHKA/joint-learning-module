@@ -165,7 +165,8 @@ internal static class ApiExamples
         };
         var attempt = new SubmitAttemptInput(correction.Version, correction.AvailableVersions[0].Id,
             "Страница 2, подпись к таблице 1");
-        var confirmed = correction with
+        var sendBack = new ReturnAttemptInput(correction.Version + 1, "Укажите строку, где добавлен размер выборки.");
+        var returned = correction with
         {
             Version = correction.Version + 2,
             Entry = correction.Entry with
@@ -173,10 +174,18 @@ internal static class ApiExamples
                 Roles = [Role.Reviewer],
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ViewReview]
             },
-            Remark = correction.Remark with { State = RemarkState.Confirmed },
             AvailableVersions = [],
             Attempts = [new AttemptInfo(Id(22), 1, attempt.WorkVersionId, 2, attempt.Location, oleg,
-                due.AddDays(5), AttemptState.Confirmed, vera, due.AddDays(5).AddHours(1), null)],
+                due.AddDays(5), AttemptState.Returned, vera, due.AddDays(5).AddHours(1), sendBack.Reason)],
+            AllowedActions = [AllowedAction.ClarifyRemark]
+        };
+        var confirmed = returned with
+        {
+            Version = returned.Version + 2,
+            Remark = correction.Remark with { State = RemarkState.Confirmed },
+            Attempts = [.. returned.Attempts, new AttemptInfo(Id(23), 2, attempt.WorkVersionId, 2,
+                "Страница 2, последняя строка под таблицей 1", oleg, due.AddDays(5).AddHours(2),
+                AttemptState.Confirmed, vera, due.AddDays(5).AddHours(3), null)],
             AllowedActions = []
         };
         var closed = rework with
@@ -221,7 +230,8 @@ internal static class ApiExamples
             ["getReview"] = new(card),
             ["publishRemark"] = new(remark, publication),
             ["getRemark"] = new(correction),
-            ["confirmAttempt"] = new(confirmed, new ConfirmAttemptInput(correction.Version + 1)),
+            ["returnAttempt"] = new(returned, sendBack),
+            ["confirmAttempt"] = new(confirmed, new ConfirmAttemptInput(returned.Version + 1)),
             ["submitAttempt"] = new(new SubmittedAttempt(Id(22), RemarkId, correction.Version + 1,
                 attempt.WorkVersionId, attempt.Location, due.AddDays(5)), attempt),
             ["clarifyRemark"] = new(clarified, clarification),
@@ -259,6 +269,7 @@ internal static class ApiExamples
             "acceptRemark" => "assigneeId",
             "submitAttempt" => "workVersionId",
             "confirmAttempt" => "expectedVersion",
+            "returnAttempt" => "reason",
             "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",
