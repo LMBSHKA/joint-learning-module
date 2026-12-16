@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Application.DTO.Cycles;
-using Application.DTO.Entries;
+using Application.DTO.Teams;
+using Application.Enums;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
@@ -37,9 +38,7 @@ internal static class ApiDocumentation
         if (type == typeof(EntryInput) && schema.Properties?["reason"] is OpenApiSchema reason)
             reason.MaxLength = 2000;
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = context.JsonTypeInfo.Type == typeof(SubmitVersionInput)
-                ? "Версия работы из entry.version."
-                : "Версия изменяемого объекта из последнего чтения. Для сдачи используйте entry.version, для перехода — cycle.version.";
+            schema.Description = "Для сдачи используйте entry.version, для перехода — cycle.version. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -48,7 +47,7 @@ internal static class ApiDocumentation
     {
         var json = context.ApplicationServices.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;
         document.Info.Title = "Рецензия и доработка";
-        document.Info.Description = "В примерах показан сценарий от задания 03 до загрузки PDF. " +
+        document.Info.Description = "В примерах показан сценарий от задания 03 до открытия рецензирования. " +
             "При выполнении замените условные ID, даты и версии значениями из ваших данных.";
         var schema = await context.GetOrCreateSchemaAsync(typeof(ApiError), cancellationToken: cancellationToken);
         // Use the same nullable Issue fields for readiness and transition failures.
@@ -152,6 +151,15 @@ internal static class ApiDocumentation
             case "updateSettings":
             case "replaceEntries":
                 Add("409", stale, blocked);
+                break;
+            case "openReview":
+                Add("409", stale, blocked with
+                {
+                    Message = "Устраните препятствия для перехода.",
+                    Blockers = [new Issue("MISSING_WORK", "Команда ещё не сдала работу.", null,
+                        IssueTarget.Work, Guid.Parse("00000000-0000-4000-8000-000000000014"),
+                        new TeamInfo(Guid.Parse("00000000-0000-4000-8000-000000000006"), "Вектор"))]
+                });
                 break;
             case "startCycle":
                 Add("409", stale, blocked with

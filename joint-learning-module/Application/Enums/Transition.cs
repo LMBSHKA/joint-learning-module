@@ -1,3 +1,3 @@
 namespace Application.Enums;
 
-public enum Transition { Start }
+public enum Transition { Start, OpenReview }

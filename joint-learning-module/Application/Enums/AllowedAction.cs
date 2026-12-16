@@ -2,6 +2,6 @@ namespace Application.Enums;
 
 public enum AllowedAction
 {
-    CreateCycle, OpenCycle, EditSettings, EditEntries, CheckReadiness, Start,
+    CreateCycle, OpenCycle, EditSettings, EditEntries, CheckReadiness, Start, OpenReview,
     ViewEntry, UploadFile, SubmitVersion, ViewPdf
 }

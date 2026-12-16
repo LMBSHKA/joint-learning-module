@@ -56,7 +56,7 @@ internal static class ApiExamples
         {
             AssignmentReason = null,
             Roles = [Role.Member, Role.Coordinator],
-            AllowedActions = [AllowedAction.ViewEntry, AllowedAction.UploadFile, AllowedAction.SubmitVersion]
+            AllowedActions = [AllowedAction.ViewEntry, AllowedAction.UploadFile]
         };
 
         var submitted = new Entry(ownEntry with { Version = 2, LatestVersionNumber = 1,
@@ -64,6 +64,22 @@ internal static class ApiExamples
             new CycleRef(CycleId, CycleState.Submission, 4), assignment, deadlines,
             [new WorkVersionInfo(Id(16), 1, "report.pdf", 245760, Artifact.PdfMediaType,
                 due.AddDays(-1), mila, false)], []);
+
+        var review = started with
+        {
+            State = CycleState.Review,
+            Version = 5,
+            Counts = new Counts(2, 2),
+            NextDueAt = deadlines.ReviewDueAt,
+            Entries = started.Entries.Select((entry, index) => entry with
+            {
+                Version = 3,
+                LatestVersionNumber = 1,
+                ReviewVersionId = Id(16 + index),
+                ReviewState = ReviewState.Open,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
+            }).ToArray()
+        };
 
         return new Dictionary<string, OperationExample>
         {
@@ -86,7 +102,8 @@ internal static class ApiExamples
                 [new(orbit.Id, mila.Id, vera.Id, reason), new(vector.Id, ivan.Id, oleg.Id, reason)])),
             ["checkReadiness"] = new(new Readiness(configured.Cycle, Transition.Start, true, [],
                 new Counts(2), [], [AllowedAction.Start])),
-            ["startCycle"] = new(started, new StartInput(3)),
+            ["startCycle"] = new(started with { AllowedActions = [AllowedAction.CheckReadiness] }, new StartInput(3)),
+            ["openReview"] = new(review, new OpenReviewInput(4)),
             ["getEntry"] = new(submitted),
             ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
             ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
@@ -105,7 +122,7 @@ internal static class ApiExamples
             "getAssignment" => "assignmentId",
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
-            "startCycle" => "expectedVersion",
+            "startCycle" or "openReview" => "expectedVersion",
             "getEntry" => "entryId",
             "getVersionFile" => "versionId",
             "submitVersion" => "artifactId",

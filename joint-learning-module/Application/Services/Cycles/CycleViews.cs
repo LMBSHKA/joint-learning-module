@@ -25,7 +25,8 @@ public sealed class CycleViews(
         return cycle.ToSettings(entries.Select(e => Summary(e, roster, [Role.Teacher], cycle)).ToArray());
     }
 
-    public EntrySummary Summary(ReviewEntry entry, TeamRoster roster, Role[] roles, ReviewCycle cycle)
+    public EntrySummary Summary(ReviewEntry entry, TeamRoster roster, Role[] roles, ReviewCycle cycle,
+        bool hasReadyUpload = false)
     {
         var latest = entry.Versions.Max(v => (int?)v.Number);
         var upload = latest == null && roles.Contains(Role.Coordinator) && cycle.State == CycleState.Submission
@@ -34,11 +35,15 @@ public sealed class CycleViews(
         if (CycleRules.CanViewEntry(roles, cycle.State, entry.ReviewVersionId))
         {
             actions.Add(AllowedAction.ViewEntry);
-            if (latest.HasValue)
+            if (entry.Versions.Any(v => v.Artifact.State == ArtifactState.Ready && v.Artifact.DeletedAt == null))
                 actions.Add(AllowedAction.ViewPdf);
             if (upload)
-                actions.AddRange([AllowedAction.UploadFile, AllowedAction.SubmitVersion]);
+                actions.Add(AllowedAction.UploadFile);
+            if (upload && hasReadyUpload)
+                actions.Add(AllowedAction.SubmitVersion);
         }
+        var reviewState = cycle.State == CycleState.Review && entry.ReviewVersionId.HasValue
+            ? ReviewState.Open : ReviewState.NotStarted;
         var assignment = entry.ActiveAssignment();
         var reviewer = assignment?.Reviewer;
         return new EntrySummary(entry.Id, entry.Version, new TeamInfo(entry.TeamId, entry.Team.Name),
@@ -46,6 +51,6 @@ public sealed class CycleViews(
             reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
             reviewer == null ? null : roster.TeamOf(reviewer.Id),
             roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, entry.ReviewVersionId, latest,
-            ReviewState.NotStarted, 0, actions.ToArray());
+            reviewState, 0, actions.ToArray());
     }
 }

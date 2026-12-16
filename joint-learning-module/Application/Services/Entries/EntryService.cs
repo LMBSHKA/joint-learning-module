@@ -143,7 +143,9 @@ public sealed class EntryService(
             .Select(v => new WorkVersionInfo(v.Id, v.Number, v.Artifact.Filename, v.Artifact.SizeBytes,
                 v.Artifact.MediaType, v.SubmittedAt, new UserInfo(v.AuthorId, v.Author.DisplayName),
                 v.Id == entry.ReviewVersionId)).ToArray();
-        return new Entry(views.Summary(entry, roster, roles, cycle), cycle.ToRef(),
+        var hasReadyUpload = cycle.State == CycleState.Submission && roles.Contains(Role.Coordinator)
+            && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
+        return new Entry(views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(),
             cycle.Assignment.ToRef(), cycle.ToDeadlines(), versions, []);
     }
 

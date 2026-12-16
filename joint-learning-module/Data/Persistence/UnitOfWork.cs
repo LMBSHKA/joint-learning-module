@@ -22,7 +22,7 @@ public sealed class UnitOfWork(ReviewDb db) : IUnitOfWork
     public IReviewEntryRepository ReviewEntries { get; } = new ReviewEntryRepository(db);
     public IRepository<ReviewerAssignment> ReviewerAssignments { get; } = new Repository<ReviewerAssignment>(db);
     public IWorkVersionRepository WorkVersions { get; } = new WorkVersionRepository(db);
-    public IRepository<Artifact> Artifacts { get; } = new Repository<Artifact>(db);
+    public IArtifactRepository Artifacts { get; } = new ArtifactRepository(db);
     public IRepository<AuditEntry> AuditLog { get; } = new Repository<AuditEntry>(db);
 
     public async Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken ct) =>

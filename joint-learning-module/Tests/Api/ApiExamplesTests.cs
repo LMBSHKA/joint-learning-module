@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(16, operations.Count);
+        Assert.Equal(17, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -99,4 +99,25 @@ public class ApiExamplesTests
 
     private static JsonElement Conflict(JsonElement operation, string code) =>
         Response(operation, "409").GetProperty("examples").GetProperty(code).GetProperty("value");
+
+    [Fact]
+    public async Task SubmissionDocumentsRequiredKeyEntryVersionAndRetryErrors()
+    {
+        await using var api = await ApiHost.StartAsync();
+        var doc = await api.Client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        var paths = doc.GetProperty("paths");
+        var submit = paths.GetProperty("/api/v1/entries/{entryId}/versions").GetProperty("post");
+        var key = submit.GetProperty("parameters").EnumerateArray().Single(p => p.GetProperty("in").GetString() == "header");
+        Assert.Equal("Idempotency-Key", key.GetProperty("name").GetString());
+        Assert.True(key.GetProperty("required").GetBoolean());
+        Assert.Equal("uuid", key.GetProperty("schema").GetProperty("format").GetString());
+        foreach (var code in new[] { "FILE_NOT_READY", "FILE_QUARANTINED", "IDEMPOTENCY_CONFLICT", "VERSION_CONFLICT" })
+            Assert.Equal(code, Conflict(submit, code).GetProperty("code").GetString());
+        var response = Response(submit, "201").GetProperty("example");
+        Assert.Equal(2, response.GetProperty("entry").GetProperty("version").GetInt32());
+        var review = paths.GetProperty("/api/v1/cycles/{cycleId}/open-review").GetProperty("post");
+        var missing = Conflict(review, "TRANSITION_BLOCKED").GetProperty("blockers")[0];
+        Assert.Equal("MISSING_WORK", missing.GetProperty("code").GetString());
+        Assert.Equal("work", missing.GetProperty("targetType").GetString());
+    }
 }

@@ -50,6 +50,10 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 7. Откройте `GET /api/v1/entries/{entryId}`. Возьмите ID из `versions[0].id` и запросите `GET /api/v1/versions/{versionId}/file` с тем же заголовком авторизации. Ответ содержит PDF для встроенного просмотра. Перед выдачей сервер повторно проверяет права и контрольную сумму файла.
 
+8. Повторите сдачу под учётной записью второго координатора. Затем от имени преподавателя вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=openReview`. Проверьте `counts.submitted` и `blockers`. Для каждой несданной работы возвращаются `MISSING_WORK`, ID и команда.
+
+9. Когда `canProceed` равно `true`, передайте `cycle.version` в поле `expectedVersion` запроса `POST /api/v1/cycles/{cycleId}/open-review`. Этап изменится на `review`. У каждой работы появится `reviewVersionId`, а у исходного PDF — `isReviewVersion: true`. Теперь назначенный рецензент может открыть работу и файл через запросы из пункта 7.
+
 ## Структура решения
 
 | Проект | Где искать код |

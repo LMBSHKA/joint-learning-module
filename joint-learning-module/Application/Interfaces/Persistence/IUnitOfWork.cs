@@ -16,7 +16,7 @@ public interface IUnitOfWork
     IReviewEntryRepository ReviewEntries { get; }
     IRepository<ReviewerAssignment> ReviewerAssignments { get; }
     IWorkVersionRepository WorkVersions { get; }
-    IRepository<Artifact> Artifacts { get; }
+    IArtifactRepository Artifacts { get; }
     IRepository<AuditEntry> AuditLog { get; }
 
     Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken ct);

@@ -47,12 +47,15 @@ public sealed class CycleQueries(
         var member = await access.RequireAsync(cycle.CourseId, ct);
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycleId, ct);
+        var ready = cycle.State == CycleState.Submission && member.Role == CourseRole.Student
+            ? await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, member.UserId, ct)
+            : [];
         var visible = new List<EntrySummary>();
         foreach (var entry in entries)
         {
             var roles = CycleRules.Roles(cycle, entry, member, roster);
             if (roles.Length != 0)
-                visible.Add(views.Summary(entry, roster, roles, cycle));
+                visible.Add(views.Summary(entry, roster, roles, cycle, ready.Contains(entry.Id)));
         }
         if (visible.Count == 0 && member.Role != CourseRole.Teacher)
             throw DomainException.NotFound();

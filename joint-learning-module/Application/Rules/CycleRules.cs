@@ -8,11 +8,21 @@ namespace Application.Rules;
 internal static class CycleRules
 {
     internal static DateTimeOffset? NextDueAt(ReviewCycle cycle) =>
-        cycle.State == CycleState.Submission ? cycle.SubmissionDueAt : null;
+        cycle.State switch
+        {
+            CycleState.Submission => cycle.SubmissionDueAt,
+            CycleState.Review => cycle.ReviewDueAt,
+            _ => null
+        };
 
     internal static AllowedAction[] Actions(CycleState state, Course course, CourseRole role) =>
-        role == CourseRole.Teacher && course.ClosedAt == null && state == CycleState.Draft
-            ? [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness] : [];
+        (role, course.ClosedAt, state) switch
+        {
+            (CourseRole.Teacher, null, CycleState.Draft) =>
+                [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness],
+            (CourseRole.Teacher, null, CycleState.Submission) => [AllowedAction.CheckReadiness],
+            _ => []
+        };
 
     internal static Role[] Roles(ReviewCycle cycle, ReviewEntry entry, CourseMembership member,
         TeamRoster roster)
