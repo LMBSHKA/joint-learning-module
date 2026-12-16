@@ -61,6 +61,45 @@ public class ApiExamplesTests
         Assert.Equal("DEADLINE_EXPIRED", expired.GetProperty("code").GetString());
     }
 
+    [Fact]
+    public async Task ReadinessAndConflictAllowNullOnlyOnNullableIssueFields()
+    {
+        await using var api = await ApiHost.StartAsync();
+        var doc = await api.Client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        var schemas = doc.GetProperty("components").GetProperty("schemas");
+        var start = doc.GetProperty("paths").GetProperty("/api/v1/cycles/{cycleId}/start").GetProperty("post");
+        var example = Conflict(start, "TRANSITION_BLOCKED").GetProperty("blockers")[0];
+        Assert.Equal(JsonValueKind.Null, example.GetProperty("team").ValueKind);
+
+        foreach (var name in new[] { "Readiness", "ApiError" })
+        {
+            var items = schemas.GetProperty(name).GetProperty("properties").GetProperty("blockers").GetProperty("items");
+            Assert.Equal("#/components/schemas/Issue", items.GetProperty("$ref").GetString());
+        }
+
+        var properties = schemas.GetProperty("Issue").GetProperty("properties");
+        foreach (var field in new[] { "field", "targetType", "targetId", "team" })
+            Assert.True(AllowsNull(properties.GetProperty(field)), field);
+        var teamOptions = properties.GetProperty("team").GetProperty("oneOf");
+        Assert.Contains(teamOptions.EnumerateArray(), option =>
+            option.TryGetProperty("$ref", out var reference) && reference.GetString() == "#/components/schemas/TeamInfo");
+        Assert.False(AllowsNull(properties.GetProperty("message")));
+        Assert.False(AllowsNull(properties.GetProperty("code")));
+        Assert.False(AllowsNull(schemas.GetProperty("TeamInfo")));
+        Assert.False(AllowsNull(schemas.GetProperty("EntrySummary").GetProperty("properties").GetProperty("team")));
+    }
+
+    private static bool AllowsNull(JsonElement schema)
+    {
+        if (schema.TryGetProperty("oneOf", out var options))
+            return options.EnumerateArray().Any(AllowsNull);
+        if (!schema.TryGetProperty("type", out var type))
+            return false;
+        return type.ValueKind == JsonValueKind.Array
+            ? type.EnumerateArray().Any(t => t.GetString() == "null")
+            : type.GetString() == "null";
+    }
+
     private static JsonElement Response(JsonElement operation, string status) =>
         operation.GetProperty("responses").GetProperty(status).GetProperty("content").GetProperty("application/json");
 

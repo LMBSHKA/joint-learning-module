@@ -47,6 +47,9 @@ internal static class ApiDocumentation
         document.Info.Description = "В примерах показан сценарий от задания 03 до загрузки PDF. " +
             "При выполнении замените условные ID, даты и версии значениями из ваших данных.";
         var schema = await context.GetOrCreateSchemaAsync(typeof(ApiError), cancellationToken: cancellationToken);
+        // Use the same nullable Issue fields for readiness and transition failures.
+        var blockers = (OpenApiSchema)schema.Properties!["blockers"];
+        blockers.Items = new OpenApiSchemaReference(nameof(Issue), document);
         schema.Examples = [JsonSerializer.SerializeToNode(ApiExamples.Validation("createCycle"), json)!];
         document.AddComponent("ApiError", schema);
         document.AddComponent("LocalSession", new OpenApiSecurityScheme
