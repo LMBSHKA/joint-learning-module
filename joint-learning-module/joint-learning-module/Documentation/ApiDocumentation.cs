@@ -55,7 +55,7 @@ internal static class ApiDocumentation
             location.MinLength = 1;
             location.MaxLength = 2000;
         }
-        if ((type == typeof(ReturnAttemptInput) || type == typeof(DisputeInput))
+        if ((type == typeof(ReturnAttemptInput) || type == typeof(DisputeInput) || type == typeof(ResolveInput))
             && schema.Properties?["reason"] is OpenApiSchema reasonText)
         {
             reasonText.MinLength = 1;
@@ -181,6 +181,7 @@ internal static class ApiDocumentation
                 break;
             case "acceptRemark":
             case "disputeRemark":
+            case "resolveDispute":
             case "clarifyRemark":
                 Add("409", stale with { Message = "Обновите данные замечания." }, blocked,
                     new ApiError("DEADLINE_EXPIRED", "Срок этапа истёк.", "0HNC:0001"));

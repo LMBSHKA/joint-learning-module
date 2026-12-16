@@ -4,6 +4,7 @@ using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Records;
 using Application.Rules;
+using Models.Enums;
 using Models.Exceptions;
 
 namespace Application.Services.Remarks;
@@ -27,17 +28,37 @@ public sealed class RemarkAccess(
         return new VisibleRemark(entry, entry.Remarks.Single(r => r.Id == remarkId), roster, roles);
     }
 
-    public async Task<VisibleRemark> RequireNewAsync(Guid remarkId, int? expectedVersion, CancellationToken ct)
+    public async Task<VisibleRemark> RequireDecisionAsync(Guid remarkId, Role role, int expectedVersion, CancellationToken ct)
     {
-        var context = await RequireVisibleAsync(remarkId, forUpdate: expectedVersion.HasValue, ct);
-        if (!context.Roles.Contains(Role.Coordinator))
+        var context = await RequireVisibleAsync(remarkId, forUpdate: true, ct);
+        if (!context.Roles.Contains(role))
             throw DomainException.Forbidden();
-        if (expectedVersion.HasValue)
-            context.Remark.Advance(expectedVersion.Value);
-        if (!RemarkRules.CanDecideNew(context))
+        context.Remark.Advance(expectedVersion);
+        RequireDecisionStage(context, role);
+        return context;
+    }
+
+    public async Task<VisibleRemark> RequireAssigneesAsync(Guid remarkId, CancellationToken ct)
+    {
+        var context = await RequireVisibleAsync(remarkId, forUpdate: false, ct);
+        var role = context.Remark.State == RemarkState.Disputed ? Role.Teacher : Role.Coordinator;
+        if (!context.Roles.Contains(role))
+            throw DomainException.Forbidden();
+        RequireDecisionStage(context, role);
+        return context;
+    }
+
+    private void RequireDecisionStage(VisibleRemark context, Role role)
+    {
+        var allowed = role switch
+        {
+            Role.Coordinator => RemarkRules.CanDecideNew(context),
+            Role.Teacher => RemarkRules.CanResolve(context),
+            _ => false
+        };
+        if (!allowed)
             throw DomainException.Blocked();
         if (clock.GetUtcNow() >= CycleRules.NextDueAt(context.Entry.Cycle))
             throw new DomainException("DEADLINE_EXPIRED", "Срок этапа истёк.");
-        return context;
     }
 }

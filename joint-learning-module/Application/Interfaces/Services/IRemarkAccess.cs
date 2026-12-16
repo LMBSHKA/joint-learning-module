@@ -1,3 +1,4 @@
+using Application.Enums;
 using Application.Records;
 
 namespace Application.Interfaces.Services;
@@ -5,5 +6,6 @@ namespace Application.Interfaces.Services;
 public interface IRemarkAccess
 {
     Task<VisibleRemark> RequireVisibleAsync(Guid remarkId, bool forUpdate, CancellationToken ct);
-    Task<VisibleRemark> RequireNewAsync(Guid remarkId, int? expectedVersion, CancellationToken ct);
+    Task<VisibleRemark> RequireDecisionAsync(Guid remarkId, Role role, int expectedVersion, CancellationToken ct);
+    Task<VisibleRemark> RequireAssigneesAsync(Guid remarkId, CancellationToken ct);
 }

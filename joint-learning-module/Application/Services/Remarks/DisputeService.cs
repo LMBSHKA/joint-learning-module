@@ -1,4 +1,5 @@
 using Application.DTO.Remarks;
+using Application.Enums;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Records;
@@ -12,11 +13,13 @@ public sealed class DisputeService(
     IUnitOfWork unitOfWork,
     IRemarkAccess access,
     IRemarkService remarks,
-    IAuditTrail audit) : IDisputeService
+    ICourseAccessService courseAccess,
+    IAuditTrail audit,
+    TimeProvider clock) : IDisputeService
 {
     public async Task<RemarkCard> DisputeAsync(Guid remarkId, DisputeInput input, CancellationToken ct)
     {
-        var (entry, remark, _, _) = await access.RequireNewAsync(remarkId, input.ExpectedVersion, ct);
+        var (entry, remark, _, _) = await access.RequireDecisionAsync(remarkId, Role.Coordinator, input.ExpectedVersion, ct);
         if (!InputText.IsValid(input.Reason, 2000))
             throw DomainException.Invalid(new() { ["reason"] = ["Укажите причину возражения в пределах 2000 символов."] });
 
@@ -25,6 +28,36 @@ public sealed class DisputeService(
             new DisputeEvent(remark.Version, entry.Coordinator.DisplayName),
             reason: input.Reason.Trim(), fromState: "new", toState: "disputed");
         await unitOfWork.SaveChangesAsync(ct);
+        return await remarks.GetAsync(remarkId, ct);
+    }
+
+    public async Task<RemarkCard> ResolveAsync(Guid remarkId, ResolveInput input, CancellationToken ct)
+    {
+        var context = await access.RequireDecisionAsync(remarkId, Role.Teacher, input.ExpectedVersion, ct);
+        if (!InputText.IsValid(input.Reason, 2000))
+            throw DomainException.Invalid(new() { ["reason"] = ["Обоснуйте решение в пределах 2000 символов."] });
+
+        var teacher = courseAccess.Current;
+        var remark = context.Remark;
+        if (input.Decision == DisputeDecision.Accept)
+            RemarkDecision.Accept(context, teacher.Id, input.AssigneeId, input.DueAt, clock.GetUtcNow());
+        else
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (input.AssigneeId.HasValue)
+                errors["assigneeId"] = ["При отклонении исполнитель не назначается."];
+            if (input.DueAt.HasValue)
+                errors["dueAt"] = ["При отклонении срок не назначается."];
+            if (errors.Count != 0)
+                throw DomainException.Invalid(errors);
+            remark.State = RemarkState.Rejected;
+        }
+
+        audit.Record(context.Entry.Cycle.CourseId, teacher.Id, "remark", remarkId, "resolveDispute",
+            new ResolutionEvent(remark.Version, input.Decision, teacher.DisplayName, remark.Task?.AssigneeId,
+                remark.Task?.DueAt), reason: input.Reason.Trim(), fromState: "disputed",
+            toState: input.Decision == DisputeDecision.Accept ? "accepted" : "rejected");
+        await RemarkDecision.SaveAsync(unitOfWork, remarkId, input.ExpectedVersion, ct);
         return await remarks.GetAsync(remarkId, ct);
     }
 }

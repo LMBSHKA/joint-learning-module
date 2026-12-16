@@ -33,6 +33,13 @@ internal static class Remarks
         return await response.ReadAsync<RemarkCard>(HttpStatusCode.Created);
     }
 
+    internal static async Task<RemarkCard> DisputeOrbitAsync(this ApiHost api, RemarkCard card)
+    {
+        var client = api.SignIn("mila");
+        var input = new DisputeInput(card.Version, "Данные приведены в приложении");
+        return await (await client.PostAsJsonAsync($"{Card(card.Remark.Id)}/dispute", input)).ReadAsync<RemarkCard>();
+    }
+
     internal static async Task<RemarkCard> AcceptOrbitAsync(this ApiHost api, RemarkCard card)
     {
         var client = api.SignIn("mila");

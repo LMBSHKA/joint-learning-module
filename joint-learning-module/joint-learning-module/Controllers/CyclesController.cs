@@ -22,6 +22,6 @@ public sealed class CyclesController(ICycleQueries cycles) : ControllerBase
 
     [HttpGet("{cycleId}/result", Name = "getCycleResult")]
     [EndpointSummary("Получить сводку и итог цикла")]
-    [EndpointDescription("Возьмите ID из обзора цикла. На этапе rework преподавателю доступна предварительная сводка с closedAt=null. После закрытия преподаватель видит все работы, участники видят только доступные работы и счётчики по ним. counts.confirmed показывает число подтверждённых замечаний, counts.open — число незакрытых.")]
+    [EndpointDescription("Возьмите ID из обзора цикла. На этапе rework преподавателю доступна предварительная сводка с closedAt=null. После закрытия преподаватель видит все работы, участники видят только доступные работы и счётчики по ним. counts.confirmed показывает число подтверждённых замечаний, counts.rejected — отклонённых, counts.open — незакрытых.")]
     public Task<CycleResult> Result(Guid cycleId, CancellationToken ct) => cycles.ResultAsync(cycleId, ct);
 }

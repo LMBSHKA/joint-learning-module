@@ -10,7 +10,7 @@ public sealed class RemarkTasksController(IRemarkTaskService tasks) : Controller
 {
     [HttpGet("assignees", Name = "getAssignees")]
     [EndpointSummary("Выбрать исполнителя замечания")]
-    [EndpointDescription("Координатор команды авторов до срока review или rework. Для нового замечания передайте remark.id из карточки. Ответ содержит активных участников команды, версию замечания и предельный срок доработки.")]
+    [EndpointDescription("Координатор для нового замечания или преподаватель для спорного до срока review или rework. Передайте remark.id из карточки. Ответ содержит активных участников команды авторов, версию замечания и предельный срок доработки.")]
     public Task<AssigneeOptions> Assignees(Guid remarkId, CancellationToken ct) =>
         tasks.AssigneesAsync(remarkId, ct);
 

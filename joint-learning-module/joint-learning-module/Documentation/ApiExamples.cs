@@ -97,7 +97,7 @@ internal static class ApiExamples
             "Не указано число участников опроса.", "Без размера выборки нельзя оценить выводы.");
         var remark = new RemarkCard(new RemarkSummary(RemarkId, 1, RemarkState.New, review.Criteria[0],
                 publication.Problem, null, null, false), 1, assigned with { Version = 4, RemarkCount = 1 },
-            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, null, [], [],
+            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, null, null, [], [],
             [AllowedAction.ClarifyRemark]);
         var clarification = new ClarificationInput(remark.Version, "Укажите размер выборки рядом с таблицей на странице 2.");
         var clarified = remark with
@@ -118,6 +118,14 @@ internal static class ApiExamples
             Remark = clarified.Remark with { State = RemarkState.Disputed },
             Dispute = new DisputeInfo(mila, objection.Reason, due.AddHours(14)),
             AllowedActions = []
+        };
+        var resolution = new ResolveInput(disputed.Version, DisputeDecision.Reject, "Сведения есть в приложении.");
+        var resolved = disputed with
+        {
+            Version = disputed.Version + 1,
+            Entry = disputed.Entry with { Roles = [Role.Teacher], AssignmentReason = reason },
+            Remark = disputed.Remark with { State = RemarkState.Rejected },
+            Resolution = new ResolutionInfo(resolution.Decision, teacher, resolution.Reason, due.AddHours(16), null, null)
         };
         var accepted = disputed with
         {
@@ -243,6 +251,7 @@ internal static class ApiExamples
                 attempt.WorkVersionId, attempt.Location, due.AddDays(5)), attempt),
             ["clarifyRemark"] = new(clarified, clarification),
             ["disputeRemark"] = new(disputed, objection),
+            ["resolveDispute"] = new(resolved, resolution),
             ["getAssignees"] = new(new AssigneeOptions(RemarkId, clarified.Version, [mila, oleg], deadlines.ReworkDueAt)),
             ["acceptRemark"] = new(accepted, acceptance),
             ["completeReview"] = new(completed, new CompleteReviewInput(assigned.Version)),
@@ -274,6 +283,7 @@ internal static class ApiExamples
             "getRemark" => "remarkId",
             "clarifyRemark" => "text",
             "disputeRemark" => "reason",
+            "resolveDispute" => "reason",
             "getAssignees" => "remarkId",
             "acceptRemark" => "assigneeId",
             "submitAttempt" => "workVersionId",

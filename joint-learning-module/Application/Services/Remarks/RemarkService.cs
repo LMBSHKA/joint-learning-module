@@ -135,7 +135,7 @@ public sealed class RemarkService(
             : [];
         return new RemarkCard(entry.ToRemarks(now).Single(r => r.Id == remarkId), remark.Version,
             views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(), remark.WorkVersionId,
-            author, remark.Justification, remark.PublishedAt, history.Clarifications, history.Dispute,
+            author, remark.Justification, remark.PublishedAt, history.Clarifications, history.Dispute, history.Resolution,
             remark.ToTask(now), available, remark.ToAttempts(entry), actions);
     }
 }
