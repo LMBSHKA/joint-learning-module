@@ -52,6 +52,8 @@ internal static class ApiErrors
                 "SESSION_EXPIRED" => 401,
                 "FORBIDDEN" => 403,
                 "NOT_FOUND" => 404,
+                "FILE_TOO_LARGE" => 413,
+                "UNSUPPORTED_FILE_TYPE" => 415,
                 _ => 409
             };
             return context.Response.WriteAsJsonAsync(From(context, error));
@@ -78,7 +80,8 @@ internal static class ApiErrors
     }
 
     private static ApiError From(HttpContext context, DomainException error) =>
-        new(error.Code, error.Message, context.TraceIdentifier) {
+        new(error.Code, error.Message, context.TraceIdentifier)
+        {
             Errors = error.Errors,
             CurrentVersion = error.CurrentVersion,
             ExistingCycleId = error.ExistingCycleId,

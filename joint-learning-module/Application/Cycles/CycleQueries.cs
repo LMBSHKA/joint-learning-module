@@ -53,7 +53,7 @@ public sealed class CycleQueries(ReviewDb db, CourseAccessService access, TeamDi
         {
             var roles = CycleViews.Roles(cycle, entry, member, roster);
             if (roles.Length != 0)
-                visible.Add(CycleViews.Summary(entry, roster, roles));
+                visible.Add(views.Summary(entry, roster, roles, cycle));
         }
         if (visible.Count == 0 && member.Role != CourseRole.Teacher)
             throw DomainException.NotFound();

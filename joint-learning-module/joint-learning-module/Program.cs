@@ -48,6 +48,9 @@ public static class Program
         builder.Services.AddScoped<CycleQueries>();
         builder.Services.AddScoped<AssignmentService>();
         builder.Services.AddScoped<TransitionService>();
+        builder.Services.AddScoped<ArtifactService>();
+        builder.Services.AddSingleton<IPdfStore>(new PdfStore(
+            Path.Combine(builder.Environment.ContentRootPath, "App_Data", "artifacts")));
         builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
         builder.Services.AddControllers(options => options.Filters.Add(new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json")))
             .AddJsonOptions(options =>

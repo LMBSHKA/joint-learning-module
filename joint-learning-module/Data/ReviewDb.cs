@@ -21,6 +21,8 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<ReviewEntry> ReviewEntries => Set<ReviewEntry>();
     public DbSet<ReviewerAssignment> ReviewerAssignments => Set<ReviewerAssignment>();
 
+    public DbSet<Artifact> Artifacts => Set<Artifact>();
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>().HasIndex(x => x.Subject).IsUnique();
@@ -66,6 +68,15 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         var reviewers = model.Entity<ReviewerAssignment>();
         reviewers.HasIndex(x => x.ReviewEntryId).HasFilter("ended_at IS NULL").IsUnique();
         reviewers.Property(x => x.Reason).HasMaxLength(2000);
+
+        var artifacts = model.Entity<Artifact>();
+        artifacts.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+        artifacts.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerId);
+        artifacts.HasOne<ReviewEntry>().WithMany().HasForeignKey(x => x.ReviewEntryId);
+        artifacts.Property(x => x.Version).IsConcurrencyToken();
+        artifacts.Property(x => x.State).HasConversion<string>();
+        artifacts.HasIndex(x => x.ObjectKey).IsUnique();
+        artifacts.ToTable(t => t.HasCheckConstraint("ck_artifact_size", $"size_bytes BETWEEN 1 AND {Artifact.MaxSize}"));
 
         foreach (var entity in model.Model.GetEntityTypes())
         {

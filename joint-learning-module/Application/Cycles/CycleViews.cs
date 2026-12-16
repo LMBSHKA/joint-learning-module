@@ -4,13 +4,13 @@ using Models;
 
 namespace Application.Cycles;
 
-public sealed class CycleViews(ReviewDb db, TeamDirectory directory)
+public sealed class CycleViews(ReviewDb db, TeamDirectory directory, TimeProvider clock)
 {
     internal async Task<Settings> SettingsAsync(ReviewCycle cycle, CancellationToken ct)
     {
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var entries = await LoadEntriesAsync(cycle.Id, ct);
-        return cycle.ToSettings(entries.Select(e => Summary(e, roster, [Role.Teacher])).ToArray());
+        return cycle.ToSettings(entries.Select(e => Summary(e, roster, [Role.Teacher], cycle)).ToArray());
     }
 
     private IQueryable<ReviewEntry> Entries =>
@@ -54,14 +54,17 @@ public sealed class CycleViews(ReviewDb db, TeamDirectory directory)
         return [];
     }
 
-    internal static EntrySummary Summary(ReviewEntry entry, TeamDirectory.Roster roster, Role[] roles)
+    internal EntrySummary Summary(ReviewEntry entry, TeamDirectory.Roster roster, Role[] roles, ReviewCycle cycle)
     {
+        var upload = roles.Contains(Role.Coordinator) && cycle.State == CycleState.Submission
+            && cycle.Course.ClosedAt == null && clock.GetUtcNow() < cycle.SubmissionDueAt;
         var assignment = entry.Assignments.SingleOrDefault(a => a.EndedAt == null);
         var reviewer = assignment?.Reviewer;
         return new EntrySummary(entry.Id, entry.Version, new TeamInfo(entry.TeamId, entry.Team.Name),
             new UserInfo(entry.CoordinatorId, entry.Coordinator.DisplayName),
             reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
             reviewer == null ? null : roster.TeamOf(reviewer.Id),
-            roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, null, null, ReviewState.NotStarted, 0, []);
+            roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, null, null, ReviewState.NotStarted, 0,
+            upload ? [AllowedAction.UploadFile] : []);
     }
 }

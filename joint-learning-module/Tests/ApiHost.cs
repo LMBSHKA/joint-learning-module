@@ -11,8 +11,9 @@ using Review.Api;
 
 namespace Tests;
 
-internal sealed class ApiHost(WebApplication app) : IAsyncDisposable
+internal sealed class ApiHost(WebApplication app, DirectoryInfo pdfDirectory) : IAsyncDisposable
 {
+    public string PdfDirectory => pdfDirectory.FullName;
     public HttpClient Client { get; } = new() { BaseAddress = new Uri(app.Urls.Single()) };
 
     public static async Task<ApiHost> StartAsync(string environment = "Development",
@@ -25,10 +26,12 @@ internal sealed class ApiHost(WebApplication app) : IAsyncDisposable
             builder.Services.RemoveAll<IDbContextOptionsConfiguration<ReviewDb>>();
             builder.Services.AddDbContext<ReviewDb>(database.Configure);
         }
+        var pdf = Directory.CreateTempSubdirectory("review-test-");
+        builder.Services.AddSingleton<IPdfStore>(new PdfStore(pdf.FullName));
         var app = Program.Build(builder);
         configure?.Invoke(app);
         await app.StartAsync();
-        return new ApiHost(app);
+        return new ApiHost(app, pdf);
     }
 
     public HttpClient SignIn(string name, bool expired = false)
@@ -45,5 +48,6 @@ internal sealed class ApiHost(WebApplication app) : IAsyncDisposable
     {
         Client.Dispose();
         await app.DisposeAsync();
+        pdfDirectory.Delete(recursive: true);
     }
 }

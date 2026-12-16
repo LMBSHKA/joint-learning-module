@@ -68,6 +68,40 @@ internal static class ApiDocumentation
                 AddError(operation, document, "409", "CYCLE_EXISTS", "Для задания уже создан цикл.");
             if (operation.OperationId is "updateSettings" or "replaceEntries" or "startCycle")
                 AddError(operation, document, "409", "VERSION_CONFLICT", "Обновите данные цикла.");
+            if (operation.OperationId == "uploadArtifact")
+            {
+                operation.RequestBody = new OpenApiRequestBody
+                {
+                    Required = true,
+                    Content = new Dictionary<string, OpenApiMediaType>
+                    {
+                        ["multipart/form-data"] = new OpenApiMediaType
+                        {
+                            Schema = new OpenApiSchema
+                            {
+                                Type = JsonSchemaType.Object,
+                                Required = new HashSet<string> { "file" },
+                                Properties = new Dictionary<string, IOpenApiSchema>
+                                {
+                                    ["file"] = new OpenApiSchema
+                                    {
+                                        Type = JsonSchemaType.String,
+                                        Format = "binary",
+                                        Description = "Один PDF от 1 байта до 20 МиБ."
+                                    }
+                                }
+                            },
+                            Encoding = new Dictionary<string, OpenApiEncoding>
+                            {
+                                ["file"] = new OpenApiEncoding { ContentType = "application/pdf" }
+                            }
+                        }
+                    }
+                };
+                AddError(operation, document, "409", "DEADLINE_EXPIRED", "Срок сдачи истёк.");
+                AddError(operation, document, "413", "FILE_TOO_LARGE", "Размер PDF не должен превышать 20 МиБ.");
+                AddError(operation, document, "415", "UNSUPPORTED_FILE_TYPE", "Выберите файл PDF.");
+            }
             AddError(operation, document, "500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
         }
     }
