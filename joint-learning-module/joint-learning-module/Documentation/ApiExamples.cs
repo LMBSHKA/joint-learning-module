@@ -142,6 +142,16 @@ internal static class ApiExamples
             NextDueAt = deadlines.ReworkDueAt,
             AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ViewResult]
         };
+        var revised = new Entry(accepted.Entry with
+            {
+                Version = 6,
+                LatestVersionNumber = 2,
+                ReviewState = ReviewState.Completed,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.UploadFile]
+            },
+            new CycleRef(CycleId, rework.State, rework.Version), assignment, deadlines,
+            [new WorkVersionInfo(Id(21), 2, "report-v2.pdf", 248012, Artifact.PdfMediaType,
+                due.AddDays(4), mila, false), card.ReviewVersion], [accepted.Remark]);
         var closed = rework with
         {
             Version = 7,
@@ -184,7 +194,7 @@ internal static class ApiExamples
             ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
             ["getCycleResult"] = new(new CycleResult(new CycleRef(CycleId, closed.State, closed.Version),
                 assignment, closed.Counts, closed.Entries, [], due.AddDays(4), [])),
-            ["getEntry"] = new(submitted),
+            ["getEntry"] = new(revised),
             ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
             ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
                 Artifact.PdfMediaType, ArtifactState.Ready, null)),

@@ -142,6 +142,11 @@ public class ApiExamplesTests
             Assert.Equal(code, Conflict(submit, code).GetProperty("code").GetString());
         var response = Response(submit, "201").GetProperty("example");
         Assert.Equal(2, response.GetProperty("entry").GetProperty("version").GetInt32());
+        var card = paths.GetProperty("/api/v1/entries/{entryId}").GetProperty("get");
+        var history = Response(card, "200").GetProperty("example").GetProperty("versions");
+        Assert.Equal(2, history[0].GetProperty("number").GetInt32());
+        Assert.False(history[0].GetProperty("isReviewVersion").GetBoolean());
+        Assert.True(history[1].GetProperty("isReviewVersion").GetBoolean());
         var review = paths.GetProperty("/api/v1/cycles/{cycleId}/open-review").GetProperty("post");
         var missing = Conflict(review, "TRANSITION_BLOCKED").GetProperty("blockers")[0];
         Assert.Equal("MISSING_WORK", missing.GetProperty("code").GetString());

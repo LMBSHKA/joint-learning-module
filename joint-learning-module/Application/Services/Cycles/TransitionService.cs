@@ -76,6 +76,7 @@ public sealed class TransitionService(
         CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAsync(cycleId, ct);
         var cycle = await unitOfWork.ReviewCycles.FindWithDetailsForUpdateAsync(cycleId, ct)
             ?? throw DomainException.NotFound();
         var teacher = await access.RequireTeacherAsync(cycle.CourseId, ct);
@@ -110,6 +111,7 @@ public sealed class TransitionService(
     public async Task<Cycle> OpenReviewAsync(Guid cycleId, OpenReviewInput input, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAsync(cycleId, ct);
         var cycle = await unitOfWork.ReviewCycles.FindWithDetailsForUpdateAsync(cycleId, ct)
             ?? throw DomainException.NotFound();
         var teacher = await access.RequireTeacherAsync(cycle.CourseId, ct);

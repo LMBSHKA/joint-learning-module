@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Application.DTO.Courses;
 using Application.DTO.Remarks;
+using Application.Enums;
 using Application.Exceptions;
 using Application.Extensions;
 using Application.Interfaces.Persistence;
@@ -131,8 +132,10 @@ public sealed class RemarkService(
             .Where(item => item.Data.Version <= remark.Version)
             .Select(item => new Clarification(item.Event.Id, author, item.Data.Text, item.Event.CreatedAt)).ToArray();
         var now = clock.GetUtcNow();
+        var hasReadyUpload = roles.Contains(Role.Coordinator) && SubmissionRules.CanSubmit(cycle, entry, entry.Versions.Count > 0)
+            && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
         return new RemarkCard(entry.ToRemarks(now).Single(r => r.Id == remarkId), remark.Version,
-            views.Summary(entry, roster, roles, cycle), cycle.ToRef(), remark.WorkVersionId,
+            views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(), remark.WorkVersionId,
             author, remark.Justification, remark.PublishedAt, clarifications,
             remark.ToTask(now), RemarkRules.Actions(context, access.Current.Id, now));
     }

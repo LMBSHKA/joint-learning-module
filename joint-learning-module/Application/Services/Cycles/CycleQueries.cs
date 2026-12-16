@@ -66,7 +66,7 @@ public sealed class CycleQueries(
     {
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycle.Id, ct);
-        var ready = cycle.State == CycleState.Submission && member.Role == CourseRole.Student
+        var ready = cycle.State is CycleState.Submission or CycleState.Rework && member.Role == CourseRole.Student
             ? await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, member.UserId, ct)
             : [];
         var visible = new List<EntrySummary>();

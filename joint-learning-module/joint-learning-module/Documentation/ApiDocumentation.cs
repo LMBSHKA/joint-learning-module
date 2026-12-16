@@ -228,10 +228,10 @@ internal static class ApiDocumentation
                     new ApiError("FILE_NOT_READY", "Дождитесь успешной проверки PDF.", "0HNC:0001"),
                     new ApiError("FILE_QUARANTINED", "Загрузите другой PDF.", "0HNC:0001"),
                     new ApiError("IDEMPOTENCY_CONFLICT", "Ключ использован для другой сдачи.", "0HNC:0001"),
-                    new ApiError("DEADLINE_EXPIRED", "Срок сдачи истёк.", "0HNC:0001"));
+                    new ApiError("DEADLINE_EXPIRED", "Срок сдачи версии истёк.", "0HNC:0001"));
                 break;
             case "uploadArtifact":
-                Add("409", new ApiError("DEADLINE_EXPIRED", "Срок сдачи истёк.", "0HNC:0001"), blocked);
+                Add("409", new ApiError("DEADLINE_EXPIRED", "Срок сдачи версии истёк.", "0HNC:0001"), blocked);
                 Describe("413", "FILE_TOO_LARGE", "Размер PDF не должен превышать 20 МиБ.");
                 Describe("415", "UNSUPPORTED_FILE_TYPE", "Выберите файл PDF.");
                 break;

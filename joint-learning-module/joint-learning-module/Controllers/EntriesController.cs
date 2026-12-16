@@ -13,8 +13,8 @@ namespace Review.Api.Controllers;
 public sealed class EntriesController(IEntryService entries) : ControllerBase
 {
     [HttpPost("{entryId}/versions", Name = "submitVersion")]
-    [EndpointSummary("Подтвердить сдачу исходной версии")]
-    [EndpointDescription("Координатор до срока сдачи. Передайте id и version работы из entries[], id проверенного PDF и новый UUID в Idempotency-Key. При потере ответа повторите с тем же ключом и телом.")]
+    [EndpointSummary("Подтвердить сдачу версии работы")]
+    [EndpointDescription("Координатор на этапе submission до submissionDueAt сдаёт v1, на этапе rework до reworkDueAt добавляет v2 и последующие версии. Возьмите id и version работы из entries[], передайте expectedVersion, artifactId новой загрузки ready и новый UUID в Idempotency-Key. При потере ответа повторите с тем же ключом и телом. Закреплённая версия не меняется.")]
     [ProducesResponseType<Entry>(201)]
     public async Task<ActionResult<Entry>> Submit(Guid entryId, SubmitVersionInput input,
         [FromHeader(Name = "Idempotency-Key"), BindRequired] Guid key, CancellationToken ct)
@@ -26,7 +26,7 @@ public sealed class EntriesController(IEntryService entries) : ControllerBase
 
     [HttpGet("{entryId}", Name = "getEntry")]
     [EndpointSummary("Открыть работу и историю версий")]
-    [EndpointDescription("Преподаватель и команда авторов, рецензент после открытия проверки. Возьмите entries[].id из обзора цикла. Версии отсортированы от новой к старой.")]
+    [EndpointDescription("Преподаватель и команда авторов, рецензент после открытия проверки. Возьмите entries[].id из обзора цикла. Версии отсортированы от новой к старой. isReviewVersion указывает на исходную версию, закреплённую для рецензии.")]
     public Task<Entry> Get(Guid entryId, CancellationToken ct) => entries.GetAsync(entryId, ct);
 
     [HttpGet("~/api/v1/versions/{versionId}/file", Name = "getVersionFile")]

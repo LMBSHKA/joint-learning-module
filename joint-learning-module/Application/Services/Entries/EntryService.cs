@@ -26,10 +26,11 @@ public sealed class EntryService(
     public async Task<Entry> SubmitAsync(Guid entryId, SubmitVersionInput input, Guid key, CancellationToken ct)
     {
         var actor = access.Current;
-        var entry = await unitOfWork.ReviewEntries.FindForUpdateAsync(entryId, ct)
-            ?? throw DomainException.NotFound();
-        var cycle = await unitOfWork.ReviewCycles.GetByIdAsync(entry.CycleId, ct)
-            ?? throw DomainException.NotFound();
+        var snapshot = await unitOfWork.ReviewEntries.GetByIdAsync(entryId, ct) ?? throw DomainException.NotFound();
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAsync(snapshot.CycleId, ct);
+        var entry = await unitOfWork.ReviewEntries.FindForSubmissionAsync(entryId, ct) ?? throw DomainException.NotFound();
+        var cycle = entry.Cycle;
         var member = await access.RequireAsync(cycle.CourseId, ct);
         if (actor.Id != entry.CoordinatorId ||
             !await unitOfWork.TeamMemberships.IsActiveAsync(actor.Id, entry.TeamId, cycle.CourseId, ct))
@@ -39,14 +40,10 @@ public sealed class EntryService(
             return await GetAsync(entryId, ct);
 
         entry.Advance(input.ExpectedVersion);
-        if (cycle.State != CycleState.Submission || member.Course.ClosedAt != null ||
-            await unitOfWork.WorkVersions.AnyForEntryAsync(entryId, ct))
-        {
-            // A concurrent request may have committed between our first two reads.
-            if (await IsReplayAsync(actor.Id, key, entryId, input, ct))
-                return await GetAsync(entryId, ct);
+        var hasVersions = entry.Versions.Count > 0;
+        SubmissionRules.RequireOpen(entry, member.Course, hasVersions, clock.GetUtcNow());
+        if (entry.Versions.Any(v => v.ArtifactId == input.ArtifactId))
             throw DomainException.Blocked();
-        }
 
         var artifact = await unitOfWork.Artifacts.GetByIdAsync(input.ArtifactId, ct);
         if (artifact == null || artifact.ReviewEntryId != entryId || artifact.CourseId != cycle.CourseId
@@ -54,13 +51,12 @@ public sealed class EntryService(
             throw DomainException.NotFound();
         await using var verified = await OpenReadyAsync(artifact, ct);
         var now = clock.GetUtcNow();
-        if (now >= cycle.SubmissionDueAt)
-            throw new DomainException("DEADLINE_EXPIRED", "Срок сдачи истёк.");
+        SubmissionRules.RequireOpen(entry, member.Course, hasVersions, now);
 
         var version = new WorkVersion
         {
             ReviewEntryId = entryId,
-            Number = 1,
+            Number = (entry.Versions.Max(v => (int?)v.Number) ?? 0) + 1,
             ArtifactId = artifact.Id,
             AuthorId = actor.Id,
             SubmittedAt = now,
@@ -72,18 +68,14 @@ public sealed class EntryService(
             new { versionId = version.Id, version.Number, version.ArtifactId, version.SubmittedAt });
         try
         {
-            // EF commits the entry revision, immutable version and audit event together.
             await unitOfWork.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
         }
         catch (Exception error) when (error is PersistenceException or DomainException { Code: "VERSION_CONFLICT" })
         {
+            await transaction.RollbackAsync(ct);
             if (!await IsReplayAsync(actor.Id, key, entryId, input, ct))
-            {
-                var current = await unitOfWork.ReviewEntries.GetByIdAsync(entryId, ct);
-                if (current != null && current.Version != input.ExpectedVersion)
-                    throw DomainException.Conflict(current.Version);
                 throw;
-            }
         }
         return await GetAsync(entryId, ct);
     }
@@ -140,7 +132,7 @@ public sealed class EntryService(
         var cycle = entry.Cycle;
         var versions = entry.Versions.OrderByDescending(v => v.Number)
             .Select(v => v.ToInfo(entry.ReviewVersionId)).ToArray();
-        var hasReadyUpload = cycle.State == CycleState.Submission && roles.Contains(Role.Coordinator)
+        var hasReadyUpload = roles.Contains(Role.Coordinator) && SubmissionRules.CanSubmit(cycle, entry, versions.Length > 0)
             && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
         return new Entry(views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(),
             cycle.Assignment.ToRef(), cycle.ToDeadlines(), versions, entry.ToRemarks(clock.GetUtcNow()));

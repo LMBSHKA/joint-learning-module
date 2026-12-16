@@ -26,6 +26,10 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
     public Task<ReviewEntry?> FindWithDetailsAsync(Guid entryId, CancellationToken ct) =>
         WithDetails.SingleOrDefaultAsync(e => e.Id == entryId, ct);
 
+    public Task<ReviewEntry?> FindForSubmissionAsync(Guid entryId, CancellationToken ct) =>
+        Entities.Include(e => e.Cycle).Include(e => e.Versions)
+            .SingleOrDefaultAsync(e => e.Id == entryId, ct);
+
     public Task<ReviewEntry?> FindForReviewAsync(Guid entryId, bool forUpdate, CancellationToken ct)
     {
         var query = forUpdate ? WithDetails.AsTracking() : WithDetails;

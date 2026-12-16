@@ -7,6 +7,12 @@ namespace Data.Repositories;
 
 internal sealed class ReviewCycleRepository(ReviewDb db) : Repository<ReviewCycle>(db), IReviewCycleRepository
 {
+    // SQLite takes a write lock when the transaction starts. PostgreSQL needs a row lock.
+    public Task LockAsync(Guid cycleId, CancellationToken ct) =>
+        Db.Database.IsNpgsql()
+            ? Db.Database.ExecuteSqlAsync($"SELECT id FROM review_cycles WHERE id = {cycleId} FOR UPDATE", ct)
+            : Task.CompletedTask;
+
     private IQueryable<ReviewCycle> WithDetails =>
         Entities.Include(c => c.Course).Include(c => c.Assignment).Include(c => c.Criteria);
 

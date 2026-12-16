@@ -29,8 +29,8 @@ public sealed class CycleViews(
         bool hasReadyUpload = false)
     {
         var latest = entry.Versions.Max(v => (int?)v.Number);
-        var upload = latest == null && roles.Contains(Role.Coordinator) && cycle.State == CycleState.Submission
-            && cycle.Course.ClosedAt == null && clock.GetUtcNow() < cycle.SubmissionDueAt;
+        var upload = roles.Contains(Role.Coordinator) && SubmissionRules.CanSubmit(cycle, entry, latest.HasValue)
+            && cycle.Course.ClosedAt == null && clock.GetUtcNow() < CycleRules.NextDueAt(cycle);
         var actions = new List<AllowedAction>();
         if (CycleRules.CanViewEntry(roles, cycle.State, entry.ReviewVersionId))
         {

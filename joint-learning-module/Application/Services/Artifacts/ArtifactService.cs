@@ -2,6 +2,7 @@ using Application.DTO.Artifacts;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Interfaces.Storage;
+using Application.Rules;
 using Application.Validation;
 using Models.Entities;
 using Models.Enums;
@@ -39,8 +40,10 @@ public sealed class ArtifactService(
             if (saved.SizeBytes != length)
                 throw DomainException.Invalid(new() { ["file"] = ["Повторите загрузку файла."] });
 
-            // Recheck the assignment and deadline after copying the bytes.
-            await RequireCoordinatorAsync(entryId, ct);
+            // Recheck under the same lock as the teacher's transition after copying the bytes.
+            await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+            await unitOfWork.ReviewCycles.LockAsync(entry.CycleId, ct);
+            entry = await RequireCoordinatorAsync(entryId, ct);
             var artifact = new Artifact
             {
                 CourseId = entry.Cycle.CourseId,
@@ -56,6 +59,7 @@ public sealed class ArtifactService(
             audit.Record(artifact.CourseId, artifact.OwnerId, "artifact", artifact.Id, "uploadFile",
                 new { entryId, artifact.SizeBytes, artifact.Filename }, toState: "checking");
             await unitOfWork.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             return new ArtifactInfo(artifact.Id, filename, artifact.SizeBytes, artifact.MediaType, artifact.State, null);
         }
         catch
@@ -68,11 +72,8 @@ public sealed class ArtifactService(
     private async Task<ReviewEntry> RequireCoordinatorAsync(Guid entryId, CancellationToken ct)
     {
         var (entry, member) = await RequireOwnerAsync(entryId, ct);
-        if (entry.Cycle.State != CycleState.Submission || member.Course.ClosedAt != null ||
-            await unitOfWork.WorkVersions.AnyForEntryAsync(entryId, ct))
-            throw DomainException.Blocked();
-        if (clock.GetUtcNow() >= entry.Cycle.SubmissionDueAt)
-            throw new DomainException("DEADLINE_EXPIRED", "Срок сдачи истёк.");
+        var hasVersions = await unitOfWork.WorkVersions.AnyForEntryAsync(entryId, ct);
+        SubmissionRules.RequireOpen(entry, member.Course, hasVersions, clock.GetUtcNow());
         return entry;
     }
 

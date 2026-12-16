@@ -12,7 +12,7 @@ public sealed class ArtifactsController(IArtifactService artifacts) : Controller
 {
     [HttpPost(Name = "uploadArtifact")]
     [EndpointSummary("Загрузить PDF для проверки")]
-    [EndpointDescription("Координатор в период сдачи. Возьмите ID из entries[].id в обзоре цикла. Одно поле file с application/pdf от 1 байта до 20 МиБ. Ответ checking не подтверждает сдачу.")]
+    [EndpointDescription("Координатор до срока сдачи или доработки. Возьмите ID из entries[].id в обзоре цикла. Одно поле file с application/pdf от 1 байта до 20 МиБ. Для каждой версии нужна отдельная загрузка. Ответ checking не подтверждает сдачу.")]
     [Consumes("multipart/form-data")]
     [PdfRequestLimit]
     [ProducesResponseType<ArtifactInfo>(202)]
