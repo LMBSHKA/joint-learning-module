@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace Review.Api.Controllers;
 
 [ApiController, Authorize, Route("api/v1/cycles"), Tags("Вход в модуль и обзор")]
-public sealed class CyclesController(CycleQueries cycles) : ControllerBase
+public sealed class CyclesController(ICycleQueries cycles) : ControllerBase
 {
     [HttpGet(Name = "getMyCycles")]
     [EndpointSummary("Мои циклы")]

@@ -3,8 +3,14 @@ using Models;
 
 namespace Application.Cycles;
 
+public interface ITransitionService
+{
+    Task<Readiness> CheckAsync(Guid cycleId, CancellationToken ct);
+    Task<Cycle> StartAsync(Guid cycleId, StartInput input, CancellationToken ct);
+}
+
 public sealed class TransitionService(ReviewDb db, DraftService drafts, CourseAccessService access,
-    TeamDirectory directory, CycleViews views, AuditTrail audit, TimeProvider clock)
+    TeamDirectory directory, CycleViews views, AuditTrail audit, TimeProvider clock) : ITransitionService
 {
     public async Task<Readiness> CheckAsync(Guid cycleId, CancellationToken ct)
     {

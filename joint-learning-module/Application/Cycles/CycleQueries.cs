@@ -9,7 +9,13 @@ public sealed record CycleListItem(CycleRef Cycle, AssignmentRef Assignment, Rol
 
 public sealed record MyCycles(CourseInfo Course, CycleListItem[] Items, AssignmentRef[] AvailableAssignments);
 
-public sealed class CycleQueries(ReviewDb db, CourseAccessService access, TeamDirectory directory, CycleViews views)
+public interface ICycleQueries
+{
+    Task<MyCycles> ListAsync(Guid courseId, CancellationToken ct);
+    Task<Cycle> GetAsync(Guid cycleId, CancellationToken ct);
+}
+
+public sealed class CycleQueries(ReviewDb db, CourseAccessService access, TeamDirectory directory, CycleViews views) : ICycleQueries
 {
     public async Task<MyCycles> ListAsync(Guid courseId, CancellationToken ct)
     {

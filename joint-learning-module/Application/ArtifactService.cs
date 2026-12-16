@@ -7,8 +7,14 @@ namespace Application;
 public sealed record ArtifactInfo(Guid Id, string Filename, int SizeBytes, string MediaType,
     ArtifactState State, string? ErrorCode);
 
+public interface IArtifactService
+{
+    Task<ArtifactInfo> UploadAsync(Guid entryId, Stream stream, string name, string mediaType,
+        long length, CancellationToken ct);
+}
+
 public sealed class ArtifactService(ReviewDb db, CourseAccessService access, IPdfStore store,
-    AuditTrail audit, TimeProvider clock)
+    AuditTrail audit, TimeProvider clock) : IArtifactService
 {
     public async Task<ArtifactInfo> UploadAsync(Guid entryId, Stream stream, string name, string mediaType,
         long length, CancellationToken ct)

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Review.Api.Controllers;
 
 [ApiController, Authorize, Route("api/v1"), Tags("Настройка цикла и управление")]
-public sealed class SettingsController(DraftService drafts) : ControllerBase
+public sealed class SettingsController(IDraftService drafts) : ControllerBase
 {
     [HttpPost("assignments/{assignmentId}/cycles", Name = "createCycle")]
     [EndpointSummary("Создать черновик цикла")]

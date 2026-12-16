@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Review.Api.Controllers;
 
 [ApiController, Authorize, Route("api/v1"), Tags("Вход в модуль и обзор")]
-public sealed class CourseController(CourseService courses) : ControllerBase
+public sealed class CourseController(ICourseService courses) : ControllerBase
 {
     [HttpGet("me", Name = "getMe")]
     [EndpointSummary("Мой профиль и курсы")]

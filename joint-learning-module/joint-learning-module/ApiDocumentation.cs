@@ -1,7 +1,9 @@
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using Application.Cycles;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace Review.Api;
 
@@ -27,7 +29,11 @@ internal static class ApiDocumentation
                 title.MinLength = 1;
                 title.MaxLength = 200;
             }
+            if (schema.Properties["description"] is OpenApiSchema description)
+                description.MaxLength = 2000;
         }
+        if (type == typeof(EntryInput) && schema.Properties?["reason"] is OpenApiSchema reason)
+            reason.MaxLength = 2000;
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
             schema.Description = "Версия из последнего чтения cycle.version. При конфликте обновите данные.";
         return Task.CompletedTask;
@@ -36,15 +42,12 @@ internal static class ApiDocumentation
     public static async Task ConfigureAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context,
         CancellationToken cancellationToken)
     {
+        var json = context.ApplicationServices.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;
         document.Info.Title = "Рецензия и доработка";
+        document.Info.Description = "В примерах показан сценарий от задания 03 до загрузки PDF. " +
+            "При выполнении замените условные ID, даты и версии значениями из ваших данных.";
         var schema = await context.GetOrCreateSchemaAsync(typeof(ApiError), cancellationToken: cancellationToken);
-        schema.Examples = [new JsonObject
-        {
-            ["code"] = "VALIDATION_ERROR",
-            ["message"] = "Проверьте значения полей.",
-            ["traceId"] = "0HNC:0001",
-            ["errors"] = new JsonObject { ["title"] = new JsonArray("Укажите название.") }
-        }];
+        schema.Examples = [JsonSerializer.SerializeToNode(ApiExamples.Validation("createCycle"), json)!];
         document.AddComponent("ApiError", schema);
         document.AddComponent("LocalSession", new OpenApiSecurityScheme
         {
@@ -57,69 +60,105 @@ internal static class ApiDocumentation
             [new OpenApiSecuritySchemeReference("LocalSession", document)] = []
         }];
 
-        foreach (var path in document.Paths.Values)
-        foreach (var operation in path.Operations!.Values)
+        var examples = ApiExamples.Build();
+        foreach (var operation in document.Paths.Values.SelectMany(path => path.Operations!.Values))
         {
-            AddError(operation, document, "400", "VALIDATION_ERROR", "Проверьте значения полей.");
-            AddError(operation, document, "401", "SESSION_EXPIRED", "Войдите в систему ещё раз.");
-            AddError(operation, document, "403", "FORBIDDEN", "Действие недоступно.");
-            AddError(operation, document, "404", "NOT_FOUND", "Объект не найден.");
-            if (operation.OperationId == "createCycle")
-                AddError(operation, document, "409", "CYCLE_EXISTS", "Для задания уже создан цикл.");
-            if (operation.OperationId is "updateSettings" or "replaceEntries" or "startCycle")
-                AddError(operation, document, "409", "VERSION_CONFLICT", "Обновите данные цикла.");
-            if (operation.OperationId == "uploadArtifact")
+            if (examples.TryGetValue(operation.OperationId!, out var example))
             {
-                operation.RequestBody = new OpenApiRequestBody
-                {
-                    Required = true,
-                    Content = new Dictionary<string, OpenApiMediaType>
-                    {
-                        ["multipart/form-data"] = new OpenApiMediaType
-                        {
-                            Schema = new OpenApiSchema
-                            {
-                                Type = JsonSchemaType.Object,
-                                Required = new HashSet<string> { "file" },
-                                Properties = new Dictionary<string, IOpenApiSchema>
-                                {
-                                    ["file"] = new OpenApiSchema
-                                    {
-                                        Type = JsonSchemaType.String,
-                                        Format = "binary",
-                                        Description = "Один PDF от 1 байта до 20 МиБ."
-                                    }
-                                }
-                            },
-                            Encoding = new Dictionary<string, OpenApiEncoding>
-                            {
-                                ["file"] = new OpenApiEncoding { ContentType = "application/pdf" }
-                            }
-                        }
-                    }
-                };
-                AddError(operation, document, "409", "DEADLINE_EXPIRED", "Срок сдачи истёк.");
-                AddError(operation, document, "413", "FILE_TOO_LARGE", "Размер PDF не должен превышать 20 МиБ.");
-                AddError(operation, document, "415", "UNSUPPORTED_FILE_TYPE", "Выберите файл PDF.");
+                var response = operation.Responses!.Single(r => r.Key.StartsWith('2')).Value;
+                response.Content!["application/json"].Example = JsonSerializer.SerializeToNode(example.Response, json);
+                if (example.Request != null)
+                    operation.RequestBody!.Content!["application/json"].Example = JsonSerializer.SerializeToNode(example.Request, json);
             }
-            AddError(operation, document, "500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
+            if (operation.OperationId == "uploadArtifact")
+                operation.RequestBody = PdfRequest();
+
+            AddErrors(operation, document, json);
         }
     }
 
-    private static void AddError(OpenApiOperation operation, OpenApiDocument document, string status,
-        string code, string message)
+    private static void AddErrors(OpenApiOperation operation, OpenApiDocument document, JsonSerializerOptions json)
     {
-        operation.Responses![status] = new OpenApiResponse
+        void Describe(string status, string code, string message) =>
+            Add(status, new ApiError(code, message, "0HNC:0001"));
+
+        void Add(string status, params ApiError[] errors)
         {
-            Description = message,
-            Content = new Dictionary<string, OpenApiMediaType>
-            {
-                ["application/json"] = new OpenApiMediaType
+            var media = new OpenApiMediaType { Schema = new OpenApiSchemaReference("ApiError", document) };
+            if (errors.Length == 1)
+                media.Example = JsonSerializer.SerializeToNode(errors[0], json);
+            else
+                media.Examples = errors.ToDictionary(e => e.Code, e => (IOpenApiExample)new OpenApiExample
                 {
-                    Schema = new OpenApiSchemaReference("ApiError", document),
-                    Example = new JsonObject { ["code"] = code, ["message"] = message, ["traceId"] = "0HNC:0001" }
+                    Summary = e.Message,
+                    Value = JsonSerializer.SerializeToNode(e, json)
+                });
+            operation.Responses![status] = new OpenApiResponse
+            {
+                Description = string.Join(" ", errors.Select(e => e.Message)),
+                Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = media }
+            };
+        }
+
+        Add("400", ApiExamples.Validation(operation.OperationId));
+        Describe("401", "SESSION_EXPIRED", "Войдите в систему ещё раз.");
+        Describe("403", "FORBIDDEN", "Действие недоступно.");
+        Describe("404", "NOT_FOUND", "Объект не найден.");
+        Describe("500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
+
+        var blocked = new ApiError("TRANSITION_BLOCKED", "Действие недоступно на текущем этапе.", "0HNC:0001");
+        var stale = new ApiError("VERSION_CONFLICT", "Обновите данные цикла.", "0HNC:0001") { CurrentVersion = 3 };
+        switch (operation.OperationId)
+        {
+            case "createCycle":
+                Add("409", new ApiError("CYCLE_EXISTS", "Для задания уже создан цикл.", "0HNC:0001")
+                    { ExistingCycleId = ApiExamples.CycleId }, blocked);
+                break;
+            case "updateSettings":
+            case "replaceEntries":
+                Add("409", stale, blocked);
+                break;
+            case "startCycle":
+                Add("409", stale, blocked with
+                {
+                    Message = "Исправьте настройки запуска.",
+                    Blockers = [new Issue("MISSING_TEAMS", "Выберите команды.", "entries")]
+                });
+                break;
+            case "uploadArtifact":
+                Add("409", new ApiError("DEADLINE_EXPIRED", "Срок сдачи истёк.", "0HNC:0001"), blocked);
+                Describe("413", "FILE_TOO_LARGE", "Размер PDF не должен превышать 20 МиБ.");
+                Describe("415", "UNSUPPORTED_FILE_TYPE", "Выберите файл PDF.");
+                break;
+        }
+    }
+
+    private static OpenApiRequestBody PdfRequest() => new()
+    {
+        Required = true,
+        Content = new Dictionary<string, OpenApiMediaType>
+        {
+            ["multipart/form-data"] = new OpenApiMediaType
+            {
+                Schema = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Object,
+                    Required = new HashSet<string> { "file" },
+                    Properties = new Dictionary<string, IOpenApiSchema>
+                    {
+                        ["file"] = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.String,
+                            Format = "binary",
+                            Description = "Один PDF от 1 байта до 20 МиБ, имя файла до 200 символов."
+                        }
+                    }
+                },
+                Encoding = new Dictionary<string, OpenApiEncoding>
+                {
+                    ["file"] = new OpenApiEncoding { ContentType = "application/pdf" }
                 }
             }
-        };
-    }
+        }
+    };
 }

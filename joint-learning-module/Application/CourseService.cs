@@ -5,7 +5,13 @@ using Models;
 
 namespace Application;
 
-public sealed class CourseService(ReviewDb db, CourseAccessService access, CycleQueries cycles)
+public interface ICourseService
+{
+    Task<Me> GetMeAsync(CancellationToken ct);
+    Task<AssignmentCard> GetAssignmentAsync(Guid assignmentId, CancellationToken ct);
+}
+
+public sealed class CourseService(ReviewDb db, CourseAccessService access, CycleQueries cycles) : ICourseService
 {
     public async Task<Me> GetMeAsync(CancellationToken ct)
     {

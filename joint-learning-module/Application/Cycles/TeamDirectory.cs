@@ -9,7 +9,12 @@ public sealed record TeamOptions(TeamInfo[] Teams, Candidate[] Coordinators, Can
 public sealed record EntryInput(Guid TeamId, Guid CoordinatorId, Guid ReviewerId, string Reason);
 public sealed record UpdateEntries(int ExpectedVersion, EntryInput[] Entries);
 
-public sealed class TeamDirectory(ReviewDb db, CourseAccessService access)
+public interface ITeamDirectory
+{
+    Task<TeamOptions> OptionsAsync(Guid courseId, Guid? authorTeamId, CancellationToken ct);
+}
+
+public sealed class TeamDirectory(ReviewDb db, CourseAccessService access) : ITeamDirectory
 {
     internal sealed record Member(UserInfo User, TeamInfo Team);
 

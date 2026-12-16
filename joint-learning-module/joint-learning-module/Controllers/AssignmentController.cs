@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Review.Api.Controllers;
 
 [ApiController, Authorize, Route("api/v1"), Tags("Настройка цикла и управление")]
-public sealed class AssignmentController(TeamDirectory teams, AssignmentService assignments) : ControllerBase
+public sealed class AssignmentController(ITeamDirectory teams, IAssignmentService assignments) : ControllerBase
 {
     [HttpGet("courses/{courseId}/teams", Name = "getTeamOptions")]
     [EndpointSummary("Команды и кандидаты")]

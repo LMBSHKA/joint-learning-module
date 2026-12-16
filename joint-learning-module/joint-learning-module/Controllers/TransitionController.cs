@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace Review.Api.Controllers;
 
 [ApiController, Authorize, Route("api/v1/cycles/{cycleId}"), Tags("Настройка цикла и управление")]
-public sealed class TransitionController(TransitionService transitions) : ControllerBase
+public sealed class TransitionController(ITransitionService transitions) : ControllerBase
 {
     [HttpGet("readiness", Name = "checkReadiness")]
     [EndpointSummary("Проверить готовность к запуску")]

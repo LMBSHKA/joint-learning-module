@@ -4,7 +4,14 @@ using Models;
 
 namespace Application.Cycles;
 
-public sealed class DraftService(ReviewDb db, CourseAccessService access, CycleViews views, AuditTrail audit, TimeProvider clock)
+public interface IDraftService
+{
+    Task<Settings> CreateAsync(Guid assignmentId, SettingsInput input, CancellationToken ct);
+    Task<Settings> GetAsync(Guid cycleId, CancellationToken ct);
+    Task<Settings> UpdateAsync(Guid cycleId, UpdateSettings input, CancellationToken ct);
+}
+
+public sealed class DraftService(ReviewDb db, CourseAccessService access, CycleViews views, AuditTrail audit, TimeProvider clock) : IDraftService
 {
     public async Task<Settings> CreateAsync(Guid assignmentId, SettingsInput input, CancellationToken ct)
     {

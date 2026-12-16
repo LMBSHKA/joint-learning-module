@@ -37,15 +37,18 @@ public static class Program
         builder.Services.AddAuthentication("Bearer")
             .AddScheme<AuthenticationSchemeOptions, SessionHandler>("Bearer", _ => { });
         builder.Services.AddScoped<CourseAccessService>();
-        builder.Services.AddScoped<CourseService>();
+        builder.Services.AddScoped<ICourseService, CourseService>();
         builder.Services.AddScoped<AuditTrail>();
         builder.Services.AddScoped<DraftService>();
+        builder.Services.AddScoped<IDraftService>(provider => provider.GetRequiredService<DraftService>());
         builder.Services.AddScoped<TeamDirectory>();
+        builder.Services.AddScoped<ITeamDirectory>(provider => provider.GetRequiredService<TeamDirectory>());
         builder.Services.AddScoped<CycleViews>();
         builder.Services.AddScoped<CycleQueries>();
-        builder.Services.AddScoped<AssignmentService>();
-        builder.Services.AddScoped<TransitionService>();
-        builder.Services.AddScoped<ArtifactService>();
+        builder.Services.AddScoped<ICycleQueries>(provider => provider.GetRequiredService<CycleQueries>());
+        builder.Services.AddScoped<IAssignmentService, AssignmentService>();
+        builder.Services.AddScoped<ITransitionService, TransitionService>();
+        builder.Services.AddScoped<IArtifactService, ArtifactService>();
         builder.Services.AddSingleton<IPdfStore>(new PdfStore(
             Path.Combine(builder.Environment.ContentRootPath, "App_Data", "artifacts")));
         builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));

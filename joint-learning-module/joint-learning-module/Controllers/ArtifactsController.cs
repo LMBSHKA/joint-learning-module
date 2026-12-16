@@ -7,7 +7,7 @@ using Models;
 namespace Review.Api.Controllers;
 
 [ApiController, Authorize, Route("api/v1/entries/{entryId}/artifacts"), Tags("Работа, версии и PDF")]
-public sealed class ArtifactsController(ArtifactService artifacts) : ControllerBase
+public sealed class ArtifactsController(IArtifactService artifacts) : ControllerBase
 {
     [HttpPost(Name = "uploadArtifact")]
     [EndpointSummary("Загрузить PDF для проверки")]

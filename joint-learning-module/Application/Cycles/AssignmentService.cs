@@ -4,8 +4,13 @@ using Models;
 
 namespace Application.Cycles;
 
+public interface IAssignmentService
+{
+    Task<Settings> ReplaceAsync(Guid cycleId, UpdateEntries input, CancellationToken ct);
+}
+
 public sealed class AssignmentService(ReviewDb db, DraftService drafts, CourseAccessService access,
-    TeamDirectory directory, CycleViews views, AuditTrail audit, TimeProvider clock)
+    TeamDirectory directory, CycleViews views, AuditTrail audit, TimeProvider clock) : IAssignmentService
 {
     public async Task<Settings> ReplaceAsync(Guid cycleId, UpdateEntries input, CancellationToken ct)
     {
