@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(30, operations.Count);
+        Assert.Equal(31, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -87,6 +87,10 @@ public class ApiExamplesTests
         Assert.Equal("OPEN_REMARK", blocker.GetProperty("code").GetString());
         Assert.Equal(remark.GetProperty("id").GetGuid(), blocker.GetProperty("targetId").GetGuid());
         var candidates = Response(operations["getAssignees"], "200").GetProperty("example");
+        var disputed = Response(operations["disputeRemark"], "200").GetProperty("example");
+        Assert.Equal("disputed", disputed.GetProperty("remark").GetProperty("state").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(disputed.GetProperty("dispute").GetProperty("reason").GetString()));
+        Assert.Equal(JsonValueKind.Null, disputed.GetProperty("task").ValueKind);
         var task = Response(operations["acceptRemark"], "200").GetProperty("example").GetProperty("task");
         Assert.Equal(candidates.GetProperty("assignees")[1].GetProperty("id").GetGuid(),
             task.GetProperty("assignee").GetProperty("id").GetGuid());

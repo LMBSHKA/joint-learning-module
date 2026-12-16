@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Application.DTO.Courses;
 using Application.DTO.Remarks;
 using Application.Enums;
@@ -7,6 +6,7 @@ using Application.Extensions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Mapping;
+using Application.Records;
 using Application.Rules;
 using Application.Validation;
 using Models.Entities;
@@ -97,8 +97,6 @@ public sealed class RemarkService(
             throw DomainException.Invalid(errors);
     }
 
-    private sealed record ClarificationEvent(int Version, string Text);
-
     public async Task<RemarkCard> ClarifyAsync(Guid remarkId, ClarificationInput input, CancellationToken ct)
     {
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
@@ -126,11 +124,8 @@ public sealed class RemarkService(
         var (entry, remark, roster, roles) = context;
         var cycle = entry.Cycle;
         var author = new UserInfo(remark.AuthorId, remark.Author.DisplayName);
-        var history = await unitOfWork.Remarks.ListClarificationsAsync(remark, ct);
-        var clarifications = history.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
-            .Select(a => (Event: a, Data: JsonSerializer.Deserialize<ClarificationEvent>(a.Changes, JsonSerializerOptions.Web)!))
-            .Where(item => item.Data.Version <= remark.Version)
-            .Select(item => new Clarification(item.Event.Id, author, item.Data.Text, item.Event.CreatedAt)).ToArray();
+        var events = await unitOfWork.Remarks.ListCardEventsAsync(remark, ct);
+        var history = RemarkHistory.From(events, author, remark.Version);
         var now = clock.GetUtcNow();
         var hasReadyUpload = roles.Contains(Role.Coordinator) && SubmissionRules.CanSubmit(cycle, entry, entry.Versions.Count > 0)
             && (await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, access.Current.Id, ct)).Contains(entry.Id);
@@ -140,7 +135,7 @@ public sealed class RemarkService(
             : [];
         return new RemarkCard(entry.ToRemarks(now).Single(r => r.Id == remarkId), remark.Version,
             views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(), remark.WorkVersionId,
-            author, remark.Justification, remark.PublishedAt, clarifications,
+            author, remark.Justification, remark.PublishedAt, history.Clarifications, history.Dispute,
             remark.ToTask(now), available, remark.ToAttempts(entry), actions);
     }
 }

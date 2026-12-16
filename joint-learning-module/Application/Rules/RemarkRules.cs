@@ -16,7 +16,7 @@ internal static class RemarkRules
 
     internal static bool CanClarify(VisibleRemark context) => IsActive(context) && context.Remark.IsOpen();
 
-    internal static bool CanAccept(VisibleRemark context) =>
+    internal static bool CanDecideNew(VisibleRemark context) =>
         IsActive(context) && context.Remark is { State: RemarkState.New, Task: null };
 
     internal static AllowedAction[] Actions(VisibleRemark context, Guid actorId, DateTimeOffset now)
@@ -26,8 +26,8 @@ internal static class RemarkRules
         var actions = new List<AllowedAction>();
         if (IsAuthor(context, actorId) && CanClarify(context))
             actions.Add(AllowedAction.ClarifyRemark);
-        if (context.Roles.Contains(Role.Coordinator) && CanAccept(context))
-            actions.AddRange([AllowedAction.GetAssignees, AllowedAction.AcceptRemark]);
+        if (context.Roles.Contains(Role.Coordinator) && CanDecideNew(context))
+            actions.AddRange([AllowedAction.GetAssignees, AllowedAction.AcceptRemark, AllowedAction.DisputeRemark]);
         if (AttemptRules.IsAssignee(context, actorId) && AttemptRules.CanSubmit(context) &&
             !AttemptRules.Expired(context, now) && AttemptRules.EligibleVersions(context).Any())
             actions.Add(AllowedAction.SubmitAttempt);

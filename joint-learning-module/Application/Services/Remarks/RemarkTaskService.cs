@@ -1,11 +1,7 @@
 using Application.DTO.Remarks;
-using Application.Enums;
 using Application.Exceptions;
-using Application.Extensions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
-using Application.Records;
-using Application.Rules;
 using Models.Entities;
 using Models.Enums;
 using Models.Exceptions;
@@ -21,14 +17,14 @@ public sealed class RemarkTaskService(
 {
     public async Task<AssigneeOptions> AssigneesAsync(Guid remarkId, CancellationToken ct)
     {
-        var context = await RequireCoordinatorAsync(remarkId, expectedVersion: null, ct);
+        var context = await access.RequireNewAsync(remarkId, expectedVersion: null, ct);
         return new AssigneeOptions(remarkId, context.Remark.Version,
             context.Roster.Authors(context.Entry.TeamId), context.Entry.Cycle.ReworkDueAt);
     }
 
     public async Task<RemarkCard> AcceptAsync(Guid remarkId, AcceptRemarkInput input, CancellationToken ct)
     {
-        var context = await RequireCoordinatorAsync(remarkId, input.ExpectedVersion, ct);
+        var context = await access.RequireNewAsync(remarkId, input.ExpectedVersion, ct);
         var (entry, remark, roster, _) = context;
         var now = clock.GetUtcNow();
         var errors = new Dictionary<string, string[]>();
@@ -66,17 +62,4 @@ public sealed class RemarkTaskService(
         return await remarks.GetAsync(remarkId, ct);
     }
 
-    private async Task<VisibleRemark> RequireCoordinatorAsync(Guid remarkId, int? expectedVersion, CancellationToken ct)
-    {
-        var context = await access.RequireVisibleAsync(remarkId, forUpdate: expectedVersion.HasValue, ct);
-        if (!context.Roles.Contains(Role.Coordinator))
-            throw DomainException.Forbidden();
-        if (expectedVersion.HasValue)
-            context.Remark.Advance(expectedVersion.Value);
-        if (!RemarkRules.CanAccept(context))
-            throw DomainException.Blocked();
-        if (clock.GetUtcNow() >= CycleRules.NextDueAt(context.Entry.Cycle))
-            throw new DomainException("DEADLINE_EXPIRED", "Срок этапа истёк.");
-        return context;
-    }
 }

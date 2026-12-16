@@ -97,7 +97,7 @@ internal static class ApiExamples
             "Не указано число участников опроса.", "Без размера выборки нельзя оценить выводы.");
         var remark = new RemarkCard(new RemarkSummary(RemarkId, 1, RemarkState.New, review.Criteria[0],
                 publication.Problem, null, null, false), 1, assigned with { Version = 4, RemarkCount = 1 },
-            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, [], [],
+            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, null, [], [],
             [AllowedAction.ClarifyRemark]);
         var clarification = new ClarificationInput(remark.Version, "Укажите размер выборки рядом с таблицей на странице 2.");
         var clarified = remark with
@@ -106,7 +106,8 @@ internal static class ApiExamples
             Clarifications = [new Clarification(Id(19), vera, clarification.Text, due.AddHours(13))]
         };
         var acceptance = new AcceptRemarkInput(clarified.Version, oleg.Id, due.AddDays(6));
-        var accepted = clarified with
+        var objection = new DisputeInput(clarified.Version, "Размер выборки указан в приложении на странице 5.");
+        var disputed = clarified with
         {
             Version = 3,
             Entry = clarified.Entry with
@@ -114,9 +115,15 @@ internal static class ApiExamples
                 Roles = [Role.Member, Role.Coordinator],
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
             },
-            Remark = clarified.Remark with { State = RemarkState.Accepted, Assignee = oleg, DueAt = acceptance.DueAt },
-            Task = new RemarkTaskInfo(Id(20), oleg, acceptance.DueAt, due.AddHours(15), false),
+            Remark = clarified.Remark with { State = RemarkState.Disputed },
+            Dispute = new DisputeInfo(mila, objection.Reason, due.AddHours(14)),
             AllowedActions = []
+        };
+        var accepted = disputed with
+        {
+            Dispute = null,
+            Remark = clarified.Remark with { State = RemarkState.Accepted, Assignee = oleg, DueAt = acceptance.DueAt },
+            Task = new RemarkTaskInfo(Id(20), oleg, acceptance.DueAt, due.AddHours(15), false)
         };
         var completed = card with
         {
@@ -235,6 +242,7 @@ internal static class ApiExamples
             ["submitAttempt"] = new(new SubmittedAttempt(Id(22), RemarkId, correction.Version + 1,
                 attempt.WorkVersionId, attempt.Location, due.AddDays(5)), attempt),
             ["clarifyRemark"] = new(clarified, clarification),
+            ["disputeRemark"] = new(disputed, objection),
             ["getAssignees"] = new(new AssigneeOptions(RemarkId, clarified.Version, [mila, oleg], deadlines.ReworkDueAt)),
             ["acceptRemark"] = new(accepted, acceptance),
             ["completeReview"] = new(completed, new CompleteReviewInput(assigned.Version)),
@@ -265,6 +273,7 @@ internal static class ApiExamples
             "publishRemark" => "problem",
             "getRemark" => "remarkId",
             "clarifyRemark" => "text",
+            "disputeRemark" => "reason",
             "getAssignees" => "remarkId",
             "acceptRemark" => "assigneeId",
             "submitAttempt" => "workVersionId",

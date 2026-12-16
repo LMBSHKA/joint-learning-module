@@ -22,7 +22,7 @@ public sealed class RemarksController(IRemarkService remarks) : ControllerBase
 
     [HttpGet(Name = "getRemark")]
     [EndpointSummary("Открыть замечание")]
-    [EndpointDescription("Преподаватель, участник команды авторов или назначенный рецензент с момента публикации. Возьмите remarks[].id из карточки работы или рецензии. reviewVersionId указывает на проверявшуюся версию. В attempts доступна история отправок. availableVersions заполняется только для исполнителя, которому разрешено предъявить исправление.")]
+    [EndpointDescription("Преподаватель, участник команды авторов или назначенный рецензент с момента публикации. Возьмите remarks[].id из работы или рецензии. Преподаватель видит проблему в remark.problem, обоснование в justification и возражение координатора в dispute. В attempts доступна история отправок. availableVersions заполняется только для исполнителя, которому разрешено предъявить исправление.")]
     public Task<RemarkCard> Get(Guid remarkId, CancellationToken ct) => remarks.GetAsync(remarkId, ct);
 
     [HttpPost("clarifications", Name = "clarifyRemark")]
