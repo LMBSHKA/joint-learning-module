@@ -14,7 +14,8 @@ public sealed class CycleQueries(
     IUnitOfWork unitOfWork,
     ICourseAccessService access,
     ITeamDirectory directory,
-    ICycleViews views) : ICycleQueries
+    ICycleViews views,
+    TimeProvider clock) : ICycleQueries
 {
     public async Task<MyCycles> ListAsync(Guid courseId, CancellationToken ct)
     {
@@ -25,6 +26,7 @@ public sealed class CycleQueries(
         var entries = await unitOfWork.ReviewEntries.ListForCourseAsync(courseId, ct);
         var byCycle = entries.ToLookup(e => e.CycleId);
         var items = new List<CycleListItem>();
+        var now = clock.GetUtcNow();
         foreach (var cycle in cycles)
         {
             Role[] roles = teacher ? [Role.Teacher] : byCycle[cycle.Id]
@@ -32,7 +34,7 @@ public sealed class CycleQueries(
             if (roles.Length > 0)
                 items.Add(new CycleListItem(cycle.ToRef(), cycle.Assignment.ToRef(), roles,
                     CycleRules.NextDueAt(cycle),
-                    [AllowedAction.OpenCycle, .. CycleRules.Actions(cycle.State, member.Course, member.Role)]));
+                    [AllowedAction.OpenCycle, .. CycleRules.Actions(cycle, member.Course, member.Role, now)]));
         }
 
         var available = teacher && member.Course.ClosedAt == null
@@ -81,6 +83,6 @@ public sealed class CycleQueries(
         }
         if (visible.Count == 0 && member.Role != CourseRole.Teacher)
             throw DomainException.NotFound();
-        return cycle.ToOverview(visible.ToArray(), member, visibleEntries.ToCounts());
+        return await views.OverviewAsync(cycle, visible.ToArray(), member, visibleEntries.ToCounts(), ct);
     }
 }

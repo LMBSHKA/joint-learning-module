@@ -58,14 +58,14 @@ internal static class ApiDocumentation
         }
         if ((type == typeof(ReturnAttemptInput) || type == typeof(DisputeInput) ||
             type == typeof(ResolveInput) || type == typeof(ReassignInput) || type == typeof(WithdrawInput) ||
-            type == typeof(ReplacementInput))
+            type == typeof(ReplacementInput) || type == typeof(ExtendDeadlineInput))
             && schema.Properties?["reason"] is OpenApiSchema reasonText)
         {
             reasonText.MinLength = 1;
             reasonText.MaxLength = 2000;
         }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода — cycle.version, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
+            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода или продления срока — версию цикла, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -176,6 +176,7 @@ internal static class ApiDocumentation
                     { ExistingCycleId = ApiExamples.CycleId }, blocked);
                 break;
             case "updateSettings":
+            case "extendDeadline":
             case "replaceEntries":
                 Add("409", stale, blocked);
                 break;

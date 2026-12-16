@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Application.DTO.Courses;
 using Application.DTO.Cycles;
 using Application.DTO.Teams;
@@ -6,6 +7,7 @@ using Application.Extensions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Mapping;
+using Application.Records;
 using Application.Rules;
 using Application.Teams;
 using Models.Entities;
@@ -22,7 +24,27 @@ public sealed class CycleViews(
     {
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycle.Id, ct);
-        return cycle.ToSettings(entries.Select(e => Summary(e, roster, [Role.Teacher], cycle)).ToArray());
+        var summaries = entries.Select(e => Summary(e, roster, [Role.Teacher], cycle)).ToArray();
+        return cycle.ToSettings(summaries, clock.GetUtcNow());
+    }
+
+    public async Task<Cycle> OverviewAsync(ReviewCycle cycle, EntrySummary[] entries, CourseMembership member,
+        Counts counts, CancellationToken ct)
+    {
+        var extensions = member.Role == CourseRole.Teacher
+            ? await ExtensionsAsync(cycle, ct) : [];
+        return cycle.ToOverview(entries, member, counts, extensions, clock.GetUtcNow());
+    }
+
+    private async Task<DeadlineExtension[]> ExtensionsAsync(ReviewCycle cycle, CancellationToken ct)
+    {
+        var events = await unitOfWork.ReviewCycles.ListExtensionsAsync(cycle.Id, ct);
+        return events.Select(item =>
+        {
+            var change = JsonSerializer.Deserialize<DeadlineEvent>(item.Changes, JsonSerializerOptions.Web)!;
+            return new DeadlineExtension(change.Version, change.Stage, change.PreviousDueAt, change.DueAt,
+                new UserInfo(item.ActorId!.Value, change.TeacherName), item.Reason!, item.CreatedAt);
+        }).Where(change => change.Version <= cycle.Version).OrderBy(change => change.Version).ToArray();
     }
 
     public EntrySummary Summary(ReviewEntry entry, TeamRoster roster, Role[] roles, ReviewCycle cycle,

@@ -17,9 +17,9 @@ internal static class CycleMapping
         cycle.Criteria.OrderBy(c => c.Position)
             .Select(c => new Criterion(c.Id, c.Position, c.Title, c.Description)).ToArray();
 
-    internal static Settings ToSettings(this ReviewCycle cycle, EntrySummary[] entries) =>
+    internal static Settings ToSettings(this ReviewCycle cycle, EntrySummary[] entries, DateTimeOffset now) =>
         new(cycle.ToRef(), cycle.Course.ToInfo(), cycle.Assignment.ToRef(), cycle.ToDeadlines(),
-            cycle.ToCriteria(), entries, CycleRules.Actions(cycle.State, cycle.Course, CourseRole.Teacher));
+            cycle.ToCriteria(), entries, CycleRules.Actions(cycle, cycle.Course, CourseRole.Teacher, now));
 
     internal static Counts ToCounts(this IReadOnlyCollection<ReviewEntry> entries) =>
         new(entries.Count, entries.Count(e => e.Versions.Count > 0),
@@ -28,8 +28,9 @@ internal static class CycleMapping
             entries.Sum(e => e.Remarks.Count(r => r.State == RemarkState.Confirmed)),
             entries.Sum(e => e.Remarks.Count(r => r.State == RemarkState.Rejected)));
 
-    internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member, Counts counts) =>
+    internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member, Counts counts,
+        DeadlineExtension[] extensions, DateTimeOffset now) =>
         new(cycle.Id, cycle.State, cycle.Version, cycle.Course.ToInfo(), cycle.Assignment.ToRef(),
             cycle.ToDeadlines(), cycle.ToCriteria(), entries, counts,
-            CycleRules.NextDueAt(cycle), CycleRules.Actions(cycle.State, member.Course, member.Role));
+            CycleRules.NextDueAt(cycle), extensions, CycleRules.Actions(cycle, member.Course, member.Role, now));
 }

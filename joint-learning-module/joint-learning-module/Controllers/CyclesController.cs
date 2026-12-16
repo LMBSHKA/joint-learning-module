@@ -17,7 +17,7 @@ public sealed class CyclesController(ICycleQueries cycles) : ControllerBase
 
     [HttpGet("{cycleId}", Name = "getCycle")]
     [EndpointSummary("Обзор цикла")]
-    [EndpointDescription("Возьмите ID из items[].cycle.id. Для преподавателя доступны все работы, для студента после запуска — работы своей команды и назначенные проверки.")]
+    [EndpointDescription("Возьмите ID из items[].cycle.id. Для преподавателя доступны все работы и история продлений в extensions, для студента после запуска — работы своей команды и назначенные проверки. Поле nextDueAt показывает актуальный срок текущего этапа.")]
     public Task<Cycle> Get(Guid cycleId, CancellationToken ct) => cycles.GetAsync(cycleId, ct);
 
     [HttpGet("{cycleId}/result", Name = "getCycleResult")]

@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(35, operations.Count);
+        Assert.Equal(36, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -44,6 +44,12 @@ public class ApiExamplesTests
         Assert.Equal(CycleState.Draft, created.Cycle.State);
         Assert.Equal(CycleState.Submission, started.State);
         Assert.Equal(2, started.Entries.Length);
+        var extended = Response(operations["extendDeadline"], "200").GetProperty("example").Deserialize<Cycle>(Workflow.Json)!;
+        var extension = Assert.Single(extended.Extensions);
+        Assert.Equal(CycleState.Review, extension.Stage);
+        Assert.True(extension.PreviousDueAt < extension.DueAt);
+        Assert.Equal(extension.DueAt, extended.NextDueAt);
+        Assert.Equal(extended.Deadlines.ReviewDueAt, extended.NextDueAt);
         var replaced = Response(operations["replaceAssignment"], "200").GetProperty("example");
         var replacement = replaced.GetProperty("replacements")[0];
         Assert.Equal(replacement.GetProperty("previous").GetProperty("id").GetGuid(),

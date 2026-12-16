@@ -18,16 +18,37 @@ internal static class CycleRules
             _ => null
         };
 
-    internal static AllowedAction[] Actions(CycleState state, Course course, CourseRole role) =>
-        (role, course.ClosedAt, state) switch
+    internal static bool InDeadlineOrder(ReviewCycle cycle, DateTimeOffset dueAt) =>
+        cycle.State switch
         {
-            (CourseRole.Teacher, null, CycleState.Draft) =>
-                [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness],
-            (CourseRole.Teacher, null, CycleState.Submission or CycleState.Review) => [AllowedAction.CheckReadiness],
-            (CourseRole.Teacher, null, CycleState.Rework) => [AllowedAction.CheckReadiness, AllowedAction.ViewResult],
-            (_, _, CycleState.Completed) => [AllowedAction.ViewResult],
-            _ => []
+            CycleState.Submission => dueAt < cycle.ReviewDueAt.ToMicrosecondPrecision() &&
+                cycle.ReviewDueAt < cycle.ReworkDueAt,
+            CycleState.Review => cycle.SubmissionDueAt < dueAt && dueAt < cycle.ReworkDueAt.ToMicrosecondPrecision(),
+            CycleState.Rework => cycle.SubmissionDueAt < cycle.ReviewDueAt && cycle.ReviewDueAt < dueAt,
+            _ => false
         };
+
+    internal static AllowedAction[] Actions(ReviewCycle cycle, Course course, CourseRole role, DateTimeOffset now)
+    {
+        if (cycle.State == CycleState.Completed)
+            return [AllowedAction.ViewResult];
+        if (role != CourseRole.Teacher || course.ClosedAt != null || cycle.ClosedAt != null)
+            return [];
+        if (cycle.State == CycleState.Draft)
+            return [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness];
+        if (NextDueAt(cycle) is not { } current)
+            return [];
+
+        var actions = new List<AllowedAction> { AllowedAction.CheckReadiness };
+        // Offer an extension only if there is room for a later timestamp before the next stage.
+        var lower = (current > now ? current : now).ToMicrosecondPrecision();
+        if (lower < DateTimeOffset.MaxValue.ToMicrosecondPrecision() &&
+            InDeadlineOrder(cycle, lower.AddTicks(TimeSpan.TicksPerMicrosecond)))
+            actions.Add(AllowedAction.ExtendDeadline);
+        if (cycle.State == CycleState.Rework)
+            actions.Add(AllowedAction.ViewResult);
+        return actions.ToArray();
+    }
 
     internal static Role[] Roles(ReviewCycle cycle, ReviewEntry entry, CourseMembership member,
         TeamRoster roster)

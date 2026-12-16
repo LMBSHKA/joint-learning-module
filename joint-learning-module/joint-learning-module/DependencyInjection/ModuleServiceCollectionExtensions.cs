@@ -38,6 +38,7 @@ internal static class ModuleServiceCollectionExtensions
         services.AddScoped<ICycleQueries, CycleQueries>();
         services.AddScoped<IAssignmentService, AssignmentService>();
         services.AddScoped<ITransitionService, TransitionService>();
+        services.AddScoped<IDeadlineService, DeadlineService>();
         services.AddScoped<IEntryService, EntryService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<IRemarkService, RemarkService>();

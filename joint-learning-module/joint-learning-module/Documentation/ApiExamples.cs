@@ -56,7 +56,7 @@ internal static class ApiExamples
             configured.Criteria, configured.Entries.Select(e => e with
             {
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ReplaceAssignment]
-            }).ToArray(), new Counts(2), due, []);
+            }).ToArray(), new Counts(2), due, [], []);
         var ownEntry = started.Entries[0] with
         {
             AssignmentReason = null,
@@ -76,7 +76,7 @@ internal static class ApiExamples
             Version = 5,
             Counts = new Counts(2, 2),
             NextDueAt = deadlines.ReviewDueAt,
-            AllowedActions = [AllowedAction.CheckReadiness],
+            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline],
             Entries = started.Entries.Select((entry, index) => entry with
             {
                 Version = 3,
@@ -87,6 +87,16 @@ internal static class ApiExamples
             }).ToArray()
         };
 
+        var extension = new ExtendDeadlineInput(review.Version, deadlines.ReviewDueAt.AddDays(1),
+            "На консультации разобрали дополнительные критерии.");
+        var extended = review with
+        {
+            Version = review.Version + 1,
+            Deadlines = deadlines with { ReviewDueAt = extension.DueAt },
+            NextDueAt = extension.DueAt,
+            Extensions = [new DeadlineExtension(review.Version + 1, review.State, deadlines.ReviewDueAt,
+                extension.DueAt, teacher, extension.Reason, deadlines.ReviewDueAt.AddHours(1))]
+        };
         var assigned = review.Entries[0] with
         {
             Roles = [Role.Reviewer],
@@ -169,7 +179,7 @@ internal static class ApiExamples
                 ReviewCompletedBy = e.Reviewer
             }).ToArray(),
             NextDueAt = deadlines.ReworkDueAt,
-            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ViewResult]
+            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline, AllowedAction.ViewResult]
         };
         var revised = new Entry(accepted.Entry with
             {
@@ -298,7 +308,11 @@ internal static class ApiExamples
                 [new(orbit.Id, mila.Id, vera.Id, reason), new(vector.Id, ivan.Id, oleg.Id, reason)])),
             ["checkReadiness"] = new(new Readiness(configured.Cycle, Transition.Start, true, [],
                 new Counts(2), [], [AllowedAction.Start])),
-            ["startCycle"] = new(started with { AllowedActions = [AllowedAction.CheckReadiness] }, new StartInput(3)),
+            ["startCycle"] = new(started with
+            {
+                AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline]
+            }, new StartInput(3)),
+            ["extendDeadline"] = new(extended, extension),
             ["openReview"] = new(review, new OpenReviewInput(4)),
             ["getReview"] = new(card),
             ["publishRemark"] = new(remark, publication),
@@ -336,6 +350,7 @@ internal static class ApiExamples
             "createCycle" or "updateSettings" => "criteria[0].title",
             "replaceEntries" => "entries[0].reviewerId",
             "replaceAssignment" => "userId",
+            "extendDeadline" => "dueAt",
             "getAssignment" => "assignmentId",
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",

@@ -60,6 +60,12 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 12. На этапе доработки преподаватель видит предварительную сводку в `GET /api/v1/cycles/{cycleId}/result`. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=close`. Используйте полученную `cycle.version` как `expectedVersion` в `POST /api/v1/cycles/{cycleId}/close`. Повторите запрос сводки. После закрытия заполнено `closedAt`, участникам доступны итоги по видимым им работам. При двух рецензиях без замечаний у преподавателя `counts.reviewsCompleted` равно 2, `counts.remarks` равно 0.
 
+### Продление срока этапа
+
+Преподаватель может продлить текущий этап `submission`, `review` или `rework`, даже если его срок уже истёк. В `GET /api/v1/cycles/{cycleId}` проверьте `state` и `nextDueAt`. Для `POST /api/v1/cycles/{cycleId}/extensions` передайте `version` обзора в `expectedVersion`, основание в `reason` и новый срок с часовым смещением в `dueAt`. Дата должна быть в будущем и строго позже прежней. Сдача заканчивается раньше рецензирования, рецензирование — раньше доработки.
+
+В ответе обновятся `deadlines`, `nextDueAt` и `version`. Преподаватель видит в `extensions` этап, прежний и новый сроки, автора, время и основание каждого продления. Сроки отдельных задач сохраняются. Этапы по-прежнему переключаются отдельной командой. При конфликте версий перечитайте обзор и проверьте текущий этап.
+
 ### Замена назначения
 
 Преподаватель может заменить координатора или рецензента работы до окончания текущего этапа `submission`, `review` или `rework`. Откройте `GET /api/v1/entries/{entryId}`. Для выбора кандидата вызовите `GET /api/v1/courses/{courseId}/teams?authorTeamId={teamId}` с `entry.team.id`. Для роли `coordinator` выберите другого участника команды авторов из `coordinators`, для `reviewer` — участника другой команды из `reviewers` с `eligible: true`.

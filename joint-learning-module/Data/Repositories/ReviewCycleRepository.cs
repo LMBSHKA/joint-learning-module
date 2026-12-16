@@ -20,6 +20,10 @@ internal sealed class ReviewCycleRepository(ReviewDb db) : Repository<ReviewCycl
                 $"SELECT id FROM review_cycles WHERE id = (SELECT cycle_id FROM remarks WHERE id = {remarkId}) FOR SHARE", ct)
             : Task.CompletedTask;
 
+    public Task<AuditEntry[]> ListExtensionsAsync(Guid cycleId, CancellationToken ct) =>
+        Db.AuditLog.AsNoTracking().Where(a => a.EntityType == "cycle" && a.EntityId == cycleId &&
+            a.Action == "extendDeadline").ToArrayAsync(ct);
+
     private IQueryable<ReviewCycle> WithDetails =>
         Entities.Include(c => c.Course).Include(c => c.Assignment).Include(c => c.Criteria);
 

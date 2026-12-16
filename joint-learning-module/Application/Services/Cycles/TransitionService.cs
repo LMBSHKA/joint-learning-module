@@ -63,7 +63,7 @@ public sealed class TransitionService(
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
-        return cycle.ToOverview(summaries, teacher, entries.ToCounts());
+        return await views.OverviewAsync(cycle, summaries, teacher, entries.ToCounts(), ct);
     }
 
     public Task<Cycle> OpenReworkAsync(Guid cycleId, OpenReworkInput input, CancellationToken ct) =>
@@ -105,7 +105,7 @@ public sealed class TransitionService(
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
-        return cycle.ToOverview(summaries, teacher, entries.ToCounts());
+        return await views.OverviewAsync(cycle, summaries, teacher, entries.ToCounts(), ct);
     }
 
     public async Task<Cycle> OpenReviewAsync(Guid cycleId, OpenReviewInput input, CancellationToken ct)
@@ -136,6 +136,6 @@ public sealed class TransitionService(
         await transaction.CommitAsync(ct);
 
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
-        return cycle.ToOverview(summaries, teacher, entries.ToCounts());
+        return await views.OverviewAsync(cycle, summaries, teacher, entries.ToCounts(), ct);
     }
 }

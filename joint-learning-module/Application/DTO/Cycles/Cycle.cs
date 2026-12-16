@@ -6,4 +6,4 @@ namespace Application.DTO.Cycles;
 
 public sealed record Cycle(Guid Id, CycleState State, int Version, CourseInfo Course, AssignmentRef Assignment,
     Deadlines Deadlines, Criterion[] Criteria, EntrySummary[] Entries, Counts Counts, DateTimeOffset? NextDueAt,
-    AllowedAction[] AllowedActions);
+    DeadlineExtension[] Extensions, AllowedAction[] AllowedActions);
