@@ -23,6 +23,9 @@ internal static class ModuleServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IPdfStore>(new PdfStore(Path.Combine(contentRootPath, "App_Data", "artifacts")));
 
+        services.AddSingleton<IPdfInspector>(provider => new PdfInspector(
+            provider.GetRequiredService<IPdfStore>(), configuration["PdfCheck:Executable"] ?? "pdftoppm"));
+
         services.AddScoped<ICourseAccessService, CourseAccessService>();
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<IAuditTrail, AuditTrail>();

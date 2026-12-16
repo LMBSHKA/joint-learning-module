@@ -80,6 +80,8 @@ internal static class ApiExamples
             ["checkReadiness"] = new(new Readiness(configured.Cycle, Transition.Start, true, [],
                 new Counts(2), [], [AllowedAction.Start])),
             ["startCycle"] = new(started, new StartInput(3)),
+            ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
+                Artifact.PdfMediaType, ArtifactState.Ready, null)),
             ["uploadArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
                 Artifact.PdfMediaType, ArtifactState.Checking, null))
         };
@@ -95,6 +97,7 @@ internal static class ApiExamples
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
             "startCycle" => "expectedVersion",
+            "getArtifact" => "artifactId",
             "uploadArtifact" => "file",
             "getSettings" or "getCycle" => "cycleId",
             _ => "body"

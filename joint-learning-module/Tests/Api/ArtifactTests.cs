@@ -119,14 +119,14 @@ public class ArtifactTests
     }
 
     [Fact]
-    public async Task ContractOnlyExposesTheTwelveImplementedOperations()
+    public async Task ContractOnlyExposesImplementedOperations()
     {
         await using var api = await ApiHost.StartAsync();
         var doc = await api.Client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject()).Select(p => p.Value).ToList();
-        Assert.Equal(12, operations.Count);
-        Assert.Equal(12, operations.Select(o => o.GetProperty("operationId").GetString()).Distinct().Count());
+        Assert.Equal(13, operations.Count);
+        Assert.Equal(13, operations.Select(o => o.GetProperty("operationId").GetString()).Distinct().Count());
         Assert.All(operations, o =>
         {
             Assert.True(o.TryGetProperty("description", out _));

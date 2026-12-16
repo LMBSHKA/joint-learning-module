@@ -13,6 +13,7 @@ public sealed class ArtifactService(
     IUnitOfWork unitOfWork,
     ICourseAccessService access,
     IPdfStore store,
+    IPdfInspector inspector,
     IAuditTrail audit,
     TimeProvider clock) : IArtifactService
 {
@@ -66,6 +67,16 @@ public sealed class ArtifactService(
 
     private async Task<ReviewEntry> RequireCoordinatorAsync(Guid entryId, CancellationToken ct)
     {
+        var (entry, member) = await RequireOwnerAsync(entryId, ct);
+        if (entry.Cycle.State != CycleState.Submission || member.Course.ClosedAt != null)
+            throw DomainException.Blocked();
+        if (clock.GetUtcNow() >= entry.Cycle.SubmissionDueAt)
+            throw new DomainException("DEADLINE_EXPIRED", "Срок сдачи истёк.");
+        return entry;
+    }
+
+    private async Task<(ReviewEntry, CourseMembership)> RequireOwnerAsync(Guid entryId, CancellationToken ct)
+    {
         var actor = access.Current;
         var entry = await unitOfWork.ReviewEntries.FindWithCycleAsync(entryId, ct)
             ?? throw DomainException.NotFound();
@@ -73,10 +84,46 @@ public sealed class ArtifactService(
         if (entry.CoordinatorId != actor.Id ||
             !await unitOfWork.TeamMemberships.IsActiveAsync(actor.Id, entry.TeamId, member.CourseId, ct))
             throw DomainException.Forbidden();
-        if (entry.Cycle.State != CycleState.Submission || member.Course.ClosedAt != null)
-            throw DomainException.Blocked();
-        if (clock.GetUtcNow() >= entry.Cycle.SubmissionDueAt)
-            throw new DomainException("DEADLINE_EXPIRED", "Срок сдачи истёк.");
-        return entry;
+        return (entry, member);
+    }
+
+    public async Task<ArtifactInfo> GetAsync(Guid artifactId, CancellationToken ct)
+    {
+        var artifact = await unitOfWork.Artifacts.FindForUpdateAsync(artifactId, ct);
+        if (artifact == null || artifact.OwnerId != access.Current.Id || artifact.DeletedAt != null)
+            throw DomainException.NotFound();
+        var (entry, _) = await RequireOwnerAsync(artifact.ReviewEntryId, ct);
+        if (entry.Cycle.CourseId != artifact.CourseId)
+            throw DomainException.NotFound();
+
+        // A status request also resumes an interrupted or temporarily failed check.
+        if (artifact.State is ArtifactState.Checking or ArtifactState.Failed)
+        {
+            var result = await inspector.InspectAsync(artifact, ct);
+            if (result != artifact.State)
+            {
+                artifact.State = result;
+                artifact.Version++;
+                try
+                {
+                    await unitOfWork.SaveChangesAsync(ct);
+                }
+                catch (DomainException error) when (error.Code == "VERSION_CONFLICT")
+                {
+                    artifact = await unitOfWork.Artifacts.GetByIdAsync(artifactId, ct)
+                        ?? throw DomainException.NotFound();
+                    if (artifact.DeletedAt != null || artifact.OwnerId != access.Current.Id)
+                        throw DomainException.NotFound();
+                }
+            }
+        }
+        var errorCode = artifact.State switch
+        {
+            ArtifactState.Quarantined => "FILE_QUARANTINED",
+            ArtifactState.Failed => "TEMPORARY_FAILURE",
+            _ => null
+        };
+        return new ArtifactInfo(artifact.Id, artifact.Filename, artifact.SizeBytes, artifact.MediaType,
+            artifact.State, errorCode);
     }
 }

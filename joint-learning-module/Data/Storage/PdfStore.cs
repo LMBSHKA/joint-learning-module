@@ -48,4 +48,30 @@ public sealed class PdfStore(string directory) : IPdfStore
     }
 
     public void Delete(Guid key) => File.Delete(Location(key));
+
+    public async Task<Stream> OpenVerifiedAsync(Artifact artifact, CancellationToken ct)
+    {
+        if (!Guid.TryParseExact(artifact.ObjectKey, "N", out var key) ||
+            artifact.SizeBytes is < 1 or > Artifact.MaxSize || artifact.MediaType != Artifact.PdfMediaType)
+            throw new InvalidDataException();
+
+        var stream = new FileStream(Location(key), FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 65536, useAsync: true);
+        try
+        {
+            if (stream.Length != artifact.SizeBytes)
+                throw new InvalidDataException();
+            var hash = await SHA256.HashDataAsync(stream, ct);
+            if (!string.Equals(Convert.ToHexStringLower(hash), artifact.Sha256, StringComparison.Ordinal))
+                throw new InvalidDataException();
+
+            stream.Position = 0;
+            return stream;
+        }
+        catch
+        {
+            await stream.DisposeAsync();
+            throw;
+        }
+    }
 }
