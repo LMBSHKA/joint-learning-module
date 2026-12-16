@@ -1,6 +1,8 @@
 using Data;
 using Data.Seeding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Tests.Support;
 
 namespace Tests.Persistence;
@@ -28,5 +30,20 @@ public class DataTests
         using var db = new ReviewDb(options);
 
         Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public void PostgreSqlCanGenerateWorkVersionUpgradeAndRollback()
+    {
+        var options = new DbContextOptionsBuilder<ReviewDb>().UseNpgsql().Options;
+        using var db = new ReviewDb(options);
+        var migrator = db.GetService<IMigrator>();
+        var upgrade = migrator.GenerateScript("AddArtifacts", "AddWorkVersions");
+        var rollback = migrator.GenerateScript("AddWorkVersions", "AddArtifacts");
+
+        Assert.Contains("CREATE TABLE work_versions", upgrade);
+        Assert.Contains("review_version_id", upgrade);
+        Assert.Contains("CREATE TABLE work_versions", migrator.GenerateScript());
+        Assert.Contains("DROP TABLE work_versions", rollback);
     }
 }

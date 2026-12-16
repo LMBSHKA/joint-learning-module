@@ -68,7 +68,8 @@ public sealed class ArtifactService(
     private async Task<ReviewEntry> RequireCoordinatorAsync(Guid entryId, CancellationToken ct)
     {
         var (entry, member) = await RequireOwnerAsync(entryId, ct);
-        if (entry.Cycle.State != CycleState.Submission || member.Course.ClosedAt != null)
+        if (entry.Cycle.State != CycleState.Submission || member.Course.ClosedAt != null ||
+            await unitOfWork.WorkVersions.AnyForEntryAsync(entryId, ct))
             throw DomainException.Blocked();
         if (clock.GetUtcNow() >= entry.Cycle.SubmissionDueAt)
             throw new DomainException("DEADLINE_EXPIRED", "Срок сдачи истёк.");

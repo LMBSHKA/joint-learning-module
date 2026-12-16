@@ -5,6 +5,7 @@ using Application.Services.Artifacts;
 using Application.Services.Audit;
 using Application.Services.Courses;
 using Application.Services.Cycles;
+using Application.Services.Entries;
 using Application.Services.Teams;
 using Data;
 using Data.Persistence;
@@ -36,6 +37,7 @@ internal static class ModuleServiceCollectionExtensions
         services.AddScoped<ICycleQueries, CycleQueries>();
         services.AddScoped<IAssignmentService, AssignmentService>();
         services.AddScoped<ITransitionService, TransitionService>();
+        services.AddScoped<IEntryService, EntryService>();
         services.AddScoped<IArtifactService, ArtifactService>();
         return services;
     }

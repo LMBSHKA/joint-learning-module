@@ -21,6 +21,7 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<ReviewEntry> ReviewEntries => Set<ReviewEntry>();
     public DbSet<ReviewerAssignment> ReviewerAssignments => Set<ReviewerAssignment>();
 
+    public DbSet<WorkVersion> WorkVersions => Set<WorkVersion>();
     public DbSet<Artifact> Artifacts => Set<Artifact>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -64,6 +65,19 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         entries.HasIndex(x => new { x.CycleId, x.TeamId }).IsUnique();
         entries.Property(x => x.Version).IsConcurrencyToken();
         entries.HasMany(x => x.Assignments).WithOne().HasForeignKey(x => x.ReviewEntryId);
+
+        entries.HasMany(e => e.Versions).WithOne().HasForeignKey(v => v.ReviewEntryId);
+        entries.HasOne<WorkVersion>().WithMany()
+            .HasForeignKey(e => new { e.ReviewVersionId, e.Id })
+            .HasPrincipalKey(v => new { v.Id, v.ReviewEntryId });
+
+        var versions = model.Entity<WorkVersion>();
+        versions.HasIndex(v => new { v.ReviewEntryId, v.Number }).IsUnique();
+        versions.HasIndex(v => new { v.AuthorId, v.IdempotencyKey }).IsUnique();
+        versions.HasOne(v => v.Artifact).WithMany()
+            .HasForeignKey(v => new { v.ArtifactId, v.ReviewEntryId })
+            .HasPrincipalKey(a => new { a.Id, a.ReviewEntryId });
+        versions.ToTable(t => t.HasCheckConstraint("ck_work_version_number", "number > 0"));
 
         var reviewers = model.Entity<ReviewerAssignment>();
         reviewers.HasIndex(x => x.ReviewEntryId).HasFilter("ended_at IS NULL").IsUnique();

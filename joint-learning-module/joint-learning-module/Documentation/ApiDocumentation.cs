@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Application.DTO.Cycles;
+using Application.DTO.Entries;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
@@ -36,7 +37,9 @@ internal static class ApiDocumentation
         if (type == typeof(EntryInput) && schema.Properties?["reason"] is OpenApiSchema reason)
             reason.MaxLength = 2000;
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Версия из последнего чтения cycle.version. При конфликте обновите данные.";
+            schema.Description = context.JsonTypeInfo.Type == typeof(SubmitVersionInput)
+                ? "Версия работы из entry.version."
+                : "Версия изменяемого объекта из последнего чтения. Для сдачи используйте entry.version, для перехода — cycle.version.";
         return Task.CompletedTask;
     }
 
@@ -73,6 +76,12 @@ internal static class ApiDocumentation
                 response.Content!["application/json"].Example = JsonSerializer.SerializeToNode(example.Response, json);
                 if (example.Request != null)
                     operation.RequestBody!.Content!["application/json"].Example = JsonSerializer.SerializeToNode(example.Request, json);
+            }
+            if (operation.OperationId == "submitVersion")
+            {
+                var key = operation.Parameters!.OfType<OpenApiParameter>().Single(p => p.In == ParameterLocation.Header);
+                key.Required = true;
+                key.Description = "UUID операции. Сохраните ключ и тело до получения ответа.";
             }
             if (operation.OperationId == "uploadArtifact")
                 operation.RequestBody = PdfRequest();
@@ -128,6 +137,13 @@ internal static class ApiDocumentation
                     Message = "Исправьте настройки запуска.",
                     Blockers = [new Issue("MISSING_TEAMS", "Выберите команды.", "entries")]
                 });
+                break;
+            case "submitVersion":
+                Add("409", stale with { Message = "Обновите данные работы." }, blocked,
+                    new ApiError("FILE_NOT_READY", "Дождитесь успешной проверки PDF.", "0HNC:0001"),
+                    new ApiError("FILE_QUARANTINED", "Загрузите другой PDF.", "0HNC:0001"),
+                    new ApiError("IDEMPOTENCY_CONFLICT", "Ключ использован для другой сдачи.", "0HNC:0001"),
+                    new ApiError("DEADLINE_EXPIRED", "Срок сдачи истёк.", "0HNC:0001"));
                 break;
             case "uploadArtifact":
                 Add("409", new ApiError("DEADLINE_EXPIRED", "Срок сдачи истёк.", "0HNC:0001"), blocked);

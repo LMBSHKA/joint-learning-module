@@ -1,6 +1,7 @@
 using Application.DTO.Artifacts;
 using Application.DTO.Courses;
 using Application.DTO.Cycles;
+using Application.DTO.Entries;
 using Application.DTO.Teams;
 using Application.Enums;
 using Data.Seeding;
@@ -55,8 +56,13 @@ internal static class ApiExamples
         {
             AssignmentReason = null,
             Roles = [Role.Member, Role.Coordinator],
-            AllowedActions = [AllowedAction.UploadFile]
+            AllowedActions = [AllowedAction.UploadFile, AllowedAction.SubmitVersion]
         };
+
+        var submitted = new Entry(ownEntry with { Version = 2, LatestVersionNumber = 1, AllowedActions = [] },
+            new CycleRef(CycleId, CycleState.Submission, 4), assignment, deadlines,
+            [new WorkVersionInfo(Id(16), 1, "report.pdf", 245760, Artifact.PdfMediaType,
+                due.AddDays(-1), mila, false)], []);
 
         return new Dictionary<string, OperationExample>
         {
@@ -80,6 +86,7 @@ internal static class ApiExamples
             ["checkReadiness"] = new(new Readiness(configured.Cycle, Transition.Start, true, [],
                 new Counts(2), [], [AllowedAction.Start])),
             ["startCycle"] = new(started, new StartInput(3)),
+            ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
             ["getArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
                 Artifact.PdfMediaType, ArtifactState.Ready, null)),
             ["uploadArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
@@ -97,6 +104,7 @@ internal static class ApiExamples
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
             "startCycle" => "expectedVersion",
+            "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",
             "uploadArtifact" => "file",
             "getSettings" or "getCycle" => "cycleId",

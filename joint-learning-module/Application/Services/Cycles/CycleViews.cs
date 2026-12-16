@@ -26,7 +26,8 @@ public sealed class CycleViews(
 
     public EntrySummary Summary(ReviewEntry entry, TeamRoster roster, Role[] roles, ReviewCycle cycle)
     {
-        var upload = roles.Contains(Role.Coordinator) && cycle.State == CycleState.Submission
+        var latest = entry.Versions.Max(v => (int?)v.Number);
+        var upload = latest == null && roles.Contains(Role.Coordinator) && cycle.State == CycleState.Submission
             && cycle.Course.ClosedAt == null && clock.GetUtcNow() < cycle.SubmissionDueAt;
         var assignment = entry.ActiveAssignment();
         var reviewer = assignment?.Reviewer;
@@ -34,7 +35,8 @@ public sealed class CycleViews(
             new UserInfo(entry.CoordinatorId, entry.Coordinator.DisplayName),
             reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
             reviewer == null ? null : roster.TeamOf(reviewer.Id),
-            roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, null, null, ReviewState.NotStarted, 0,
-            upload ? [AllowedAction.UploadFile] : []);
+            roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, entry.ReviewVersionId, latest,
+            ReviewState.NotStarted, 0,
+            upload ? [AllowedAction.UploadFile, AllowedAction.SubmitVersion] : []);
     }
 }

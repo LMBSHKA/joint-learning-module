@@ -7,9 +7,18 @@ namespace Data.Repositories;
 internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntry>(db), IReviewEntryRepository
 {
     private IQueryable<ReviewEntry> WithActiveReviewer =>
-        ReadOnly.Include(e => e.Team).Include(e => e.Coordinator)
+        ReadOnly.AsSingleQuery().Include(e => e.Versions)
+            .Include(e => e.Team).Include(e => e.Coordinator)
             .Include(e => e.Assignments.Where(a => a.EndedAt == null)).ThenInclude(a => a.Reviewer)
             .OrderBy(e => e.Team.Name).ThenBy(e => e.Id);
+
+    public Task<ReviewEntry?> FindWithDetailsAsync(Guid entryId, CancellationToken ct) =>
+        WithActiveReviewer
+            .Include(e => e.Cycle).ThenInclude(c => c.Course)
+            .Include(e => e.Cycle).ThenInclude(c => c.Assignment)
+            .Include(e => e.Versions).ThenInclude(v => v.Author)
+            .Include(e => e.Versions).ThenInclude(v => v.Artifact)
+            .SingleOrDefaultAsync(e => e.Id == entryId, ct);
 
     public Task<ReviewEntry?> FindWithCycleAsync(Guid entryId, CancellationToken ct) =>
         ReadOnly.Include(e => e.Cycle).SingleOrDefaultAsync(e => e.Id == entryId, ct);

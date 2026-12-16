@@ -22,6 +22,7 @@ internal static class CycleMapping
 
     internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member) =>
         new(cycle.Id, cycle.State, cycle.Version, cycle.Course.ToInfo(), cycle.Assignment.ToRef(),
-            cycle.ToDeadlines(), cycle.ToCriteria(), entries, new Counts(entries.Length),
+            cycle.ToDeadlines(), cycle.ToCriteria(), entries,
+            new Counts(entries.Length, entries.Count(e => e.LatestVersionNumber.HasValue)),
             CycleRules.NextDueAt(cycle), CycleRules.Actions(cycle.State, member.Course, member.Role));
 }

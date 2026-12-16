@@ -4,6 +4,7 @@ namespace Application.Interfaces.Repositories;
 
 public interface IReviewEntryRepository : IRepository<ReviewEntry>
 {
+    Task<ReviewEntry?> FindWithDetailsAsync(Guid entryId, CancellationToken ct);
     Task<ReviewEntry?> FindWithCycleAsync(Guid entryId, CancellationToken ct);
     Task<ReviewEntry[]> ListForCycleAsync(Guid cycleId, CancellationToken ct);
     Task<ReviewEntry[]> ListForCourseAsync(Guid courseId, CancellationToken ct);

@@ -18,6 +18,15 @@ public class DomainException(string code, string message) : Exception(message)
     public static DomainException Conflict(int version) =>
         new("VERSION_CONFLICT", "Объект изменился. Обновите данные.") { CurrentVersion = version };
 
+    public static DomainException FileNotReady() =>
+        new("FILE_NOT_READY", "Дождитесь успешной проверки PDF.");
+
+    public static DomainException FileQuarantined() =>
+        new("FILE_QUARANTINED", "Файл изолирован. Загрузите другой PDF.");
+
+    public static DomainException IdempotencyConflict() =>
+        new("IDEMPOTENCY_CONFLICT", "Этот ключ уже использован для другой сдачи.");
+
     public static DomainException UnsupportedFile() =>
         new("UNSUPPORTED_FILE_TYPE", "Выберите файл PDF.");
 

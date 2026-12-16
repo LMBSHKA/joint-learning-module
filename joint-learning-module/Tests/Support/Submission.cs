@@ -1,5 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Application.DTO.Cycles;
+using Application.DTO.Entries;
 using Application.DTO.Artifacts;
 
 namespace Tests.Support;
@@ -30,4 +33,24 @@ internal static class Submission
 
     internal static async Task<ArtifactInfo> CheckAsync(this HttpClient client, Guid id) =>
         await (await client.GetAsync(Status(id))).ReadAsync<ArtifactInfo>();
+
+    internal static async Task<HttpResponseMessage> SubmitAsync(this HttpClient client, EntrySummary entry,
+        Guid artifactId, Guid? key)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/entries/{entry.Id}/versions")
+        {
+            Content = JsonContent.Create(new SubmitVersionInput(entry.Version, artifactId))
+        };
+        if (key.HasValue)
+            request.Headers.Add("Idempotency-Key", key.ToString());
+        return await client.SendAsync(request);
+    }
+
+    internal static async Task<Entry> HandInAsync(this HttpClient client, EntrySummary entry)
+    {
+        var upload = await client.UploadAsync(entry.Id);
+        var ready = await client.CheckAsync(upload.Id);
+        Assert.Equal(Models.Enums.ArtifactState.Ready, ready.State);
+        return await (await client.SubmitAsync(entry, ready.Id, Guid.NewGuid())).ReadAsync<Entry>(HttpStatusCode.Created);
+    }
 }
