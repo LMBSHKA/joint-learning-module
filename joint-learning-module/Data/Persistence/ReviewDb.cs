@@ -1,0 +1,90 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Models.Entities;
+
+namespace Data;
+
+public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<CourseMembership> CourseMemberships => Set<CourseMembership>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMembership> TeamMemberships => Set<TeamMembership>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
+
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+
+    public DbSet<ReviewCycle> ReviewCycles => Set<ReviewCycle>();
+    public DbSet<ReviewCriterion> ReviewCriteria => Set<ReviewCriterion>();
+
+    public DbSet<ReviewEntry> ReviewEntries => Set<ReviewEntry>();
+    public DbSet<ReviewerAssignment> ReviewerAssignments => Set<ReviewerAssignment>();
+
+    public DbSet<Artifact> Artifacts => Set<Artifact>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<User>().HasIndex(x => x.Subject).IsUnique();
+
+        var courses = model.Entity<Course>();
+        courses.Property(x => x.WorkingDays).HasColumnType("jsonb");
+        courses.Property(x => x.Holidays).HasColumnType("jsonb");
+        courses.Property(x => x.Version).IsConcurrencyToken();
+
+        var memberships = model.Entity<CourseMembership>();
+        memberships.Property(x => x.Role).HasConversion<string>();
+        memberships.Property(x => x.Status).HasConversion<string>();
+        memberships.HasIndex(x => new { x.CourseId, x.UserId }).IsUnique().HasFilter("revoked_at IS NULL");
+        model.Entity<TeamMembership>().HasIndex(x => new { x.TeamId, x.UserId })
+            .IsUnique().HasFilter("left_at IS NULL");
+        model.Entity<Assignment>().HasIndex(x => new { x.CourseId, x.DisplayNumber }).IsUnique();
+
+        var audit = model.Entity<AuditEntry>();
+        audit.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+        audit.HasOne<User>().WithMany().HasForeignKey(x => x.ActorId);
+        audit.Property(x => x.Changes).HasColumnType("jsonb");
+        audit.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
+
+        var cycles = model.Entity<ReviewCycle>();
+        cycles.HasIndex(x => x.AssignmentId).IsUnique();
+        cycles.HasOne(x => x.Assignment).WithMany().HasForeignKey(x => new { x.AssignmentId, x.CourseId })
+            .HasPrincipalKey(x => new { x.Id, x.CourseId });
+        cycles.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+        cycles.HasMany(x => x.Criteria).WithOne().HasForeignKey(x => x.CycleId);
+        cycles.Property(x => x.State).HasConversion<string>();
+        cycles.Property(x => x.Version).IsConcurrencyToken();
+
+        var criteria = model.Entity<ReviewCriterion>();
+        criteria.HasIndex(x => new { x.CycleId, x.Position }).IsUnique();
+        criteria.Property(x => x.Title).HasMaxLength(200);
+        criteria.ToTable(t => t.HasCheckConstraint("ck_criterion_position", "position BETWEEN 1 AND 5"));
+
+        var entries = model.Entity<ReviewEntry>();
+        entries.HasIndex(x => new { x.CycleId, x.TeamId }).IsUnique();
+        entries.Property(x => x.Version).IsConcurrencyToken();
+        entries.HasMany(x => x.Assignments).WithOne().HasForeignKey(x => x.ReviewEntryId);
+
+        var reviewers = model.Entity<ReviewerAssignment>();
+        reviewers.HasIndex(x => x.ReviewEntryId).HasFilter("ended_at IS NULL").IsUnique();
+        reviewers.Property(x => x.Reason).HasMaxLength(2000);
+
+        var artifacts = model.Entity<Artifact>();
+        artifacts.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+        artifacts.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerId);
+        artifacts.HasOne<ReviewEntry>().WithMany().HasForeignKey(x => x.ReviewEntryId);
+        artifacts.Property(x => x.Version).IsConcurrencyToken();
+        artifacts.Property(x => x.State).HasConversion<string>();
+        artifacts.HasIndex(x => x.ObjectKey).IsUnique();
+        artifacts.ToTable(t => t.HasCheckConstraint("ck_artifact_size", $"size_bytes BETWEEN 1 AND {Artifact.MaxSize}"));
+
+        foreach (var entity in model.Model.GetEntityTypes())
+        {
+            entity.SetTableName(JsonNamingPolicy.SnakeCaseLower.ConvertName(entity.GetTableName()!));
+            foreach (var property in entity.GetProperties())
+                property.SetColumnName(JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name));
+            foreach (var key in entity.GetForeignKeys())
+                key.DeleteBehavior = DeleteBehavior.Restrict;
+        }
+    }
+}

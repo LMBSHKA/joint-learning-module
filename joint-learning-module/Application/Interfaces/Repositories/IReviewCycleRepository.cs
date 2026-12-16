@@ -1,0 +1,12 @@
+using Models.Entities;
+
+namespace Application.Interfaces.Repositories;
+
+public interface IReviewCycleRepository : IRepository<ReviewCycle>
+{
+    Task<ReviewCycle?> FindWithDetailsAsync(Guid cycleId, CancellationToken ct);
+    Task<ReviewCycle?> FindWithDetailsForUpdateAsync(Guid cycleId, CancellationToken ct);
+    Task<ReviewCycle?> FindByAssignmentAsync(Guid assignmentId, CancellationToken ct);
+    Task<Guid?> FindIdByAssignmentAsync(Guid assignmentId, CancellationToken ct);
+    Task<ReviewCycle[]> ListForCourseAsync(Guid courseId, bool includeDrafts, CancellationToken ct);
+}

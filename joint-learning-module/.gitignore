@@ -85,6 +85,8 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+!Application/DTO/Artifacts/
+!Application/Services/Artifacts/
 
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt

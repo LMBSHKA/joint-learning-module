@@ -1,10 +1,7 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using Application;
-using Application.Cycles;
 using Data;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.EntityFrameworkCore;
+using Data.Seeding;
+using Review.Api.DependencyInjection;
+using Review.Api.Errors;
 using Scalar.AspNetCore;
 
 namespace Review.Api;
@@ -31,52 +28,9 @@ public static class Program
             ApplicationName = typeof(Program).Assembly.GetName().Name
         });
 
-        builder.Services.AddDbContext<ReviewDb>(options =>
-            options.UseNpgsql(builder.Configuration.GetConnectionString("Review")));
-        builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddAuthentication("Bearer")
-            .AddScheme<AuthenticationSchemeOptions, SessionHandler>("Bearer", _ => { });
-        builder.Services.AddScoped<CourseAccessService>();
-        builder.Services.AddScoped<ICourseService, CourseService>();
-        builder.Services.AddScoped<AuditTrail>();
-        builder.Services.AddScoped<DraftService>();
-        builder.Services.AddScoped<IDraftService>(provider => provider.GetRequiredService<DraftService>());
-        builder.Services.AddScoped<TeamDirectory>();
-        builder.Services.AddScoped<ITeamDirectory>(provider => provider.GetRequiredService<TeamDirectory>());
-        builder.Services.AddScoped<CycleViews>();
-        builder.Services.AddScoped<CycleQueries>();
-        builder.Services.AddScoped<ICycleQueries>(provider => provider.GetRequiredService<CycleQueries>());
-        builder.Services.AddScoped<IAssignmentService, AssignmentService>();
-        builder.Services.AddScoped<ITransitionService, TransitionService>();
-        builder.Services.AddScoped<IArtifactService, ArtifactService>();
-        builder.Services.AddSingleton<IPdfStore>(new PdfStore(
-            Path.Combine(builder.Environment.ContentRootPath, "App_Data", "artifacts")));
-        builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
-        builder.Services.AddControllers(options => options.Filters.Add(new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json")))
-            .AddJsonOptions(options =>
-            {
-                ConfigureJson(options.JsonSerializerOptions);
-                options.JsonSerializerOptions.Converters.Add(new OffsetTimeConverter());
-            })
-            .ConfigureApiBehaviorOptions(options =>
-            {
-                options.SuppressMapClientErrors = true;
-                options.InvalidModelStateResponseFactory = ApiErrors.Validation;
-            });
-        builder.Services.AddOpenApi(options =>
-        {
-            options.AddSchemaTransformer(ApiDocumentation.DescribeSchemaAsync);
-            options.AddDocumentTransformer(ApiDocumentation.ConfigureAsync);
-        });
+        builder.Services.AddReviewModule(builder.Configuration, builder.Environment.ContentRootPath);
+        builder.Services.AddReviewApi();
         return builder;
-    }
-
-    private static void ConfigureJson(JsonSerializerOptions options)
-    {
-        options.RespectRequiredConstructorParameters = true;
-        options.RespectNullableAnnotations = true;
-        options.NumberHandling = JsonNumberHandling.Strict;
-        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
     }
 
     public static WebApplication Build(WebApplicationBuilder builder)

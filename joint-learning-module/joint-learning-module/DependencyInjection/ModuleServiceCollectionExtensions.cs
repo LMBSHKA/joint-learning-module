@@ -1,0 +1,39 @@
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
+using Application.Interfaces.Storage;
+using Application.Services.Artifacts;
+using Application.Services.Audit;
+using Application.Services.Courses;
+using Application.Services.Cycles;
+using Application.Services.Teams;
+using Data;
+using Data.Persistence;
+using Data.Storage;
+using Microsoft.EntityFrameworkCore;
+
+namespace Review.Api.DependencyInjection;
+
+internal static class ModuleServiceCollectionExtensions
+{
+    internal static IServiceCollection AddReviewModule(this IServiceCollection services,
+        IConfiguration configuration, string contentRootPath)
+    {
+        services.AddDbContext<ReviewDb>(options => options.UseNpgsql(configuration.GetConnectionString("Review")));
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IPdfStore>(new PdfStore(Path.Combine(contentRootPath, "App_Data", "artifacts")));
+
+        services.AddScoped<ICourseAccessService, CourseAccessService>();
+        services.AddScoped<ICourseService, CourseService>();
+        services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddScoped<IDraftEditor, DraftEditor>();
+        services.AddScoped<IDraftService, DraftService>();
+        services.AddScoped<ITeamDirectory, TeamDirectory>();
+        services.AddScoped<ICycleViews, CycleViews>();
+        services.AddScoped<ICycleQueries, CycleQueries>();
+        services.AddScoped<IAssignmentService, AssignmentService>();
+        services.AddScoped<ITransitionService, TransitionService>();
+        services.AddScoped<IArtifactService, ArtifactService>();
+        return services;
+    }
+}

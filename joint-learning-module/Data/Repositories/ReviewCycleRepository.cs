@@ -1,0 +1,30 @@
+using Application.Interfaces.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Models.Entities;
+using Models.Enums;
+
+namespace Data.Repositories;
+
+internal sealed class ReviewCycleRepository(ReviewDb db) : Repository<ReviewCycle>(db), IReviewCycleRepository
+{
+    private IQueryable<ReviewCycle> WithDetails =>
+        Entities.Include(c => c.Course).Include(c => c.Assignment).Include(c => c.Criteria);
+
+    public Task<ReviewCycle?> FindWithDetailsAsync(Guid cycleId, CancellationToken ct) =>
+        WithDetails.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cycleId, ct);
+
+    public Task<ReviewCycle?> FindWithDetailsForUpdateAsync(Guid cycleId, CancellationToken ct) =>
+        WithDetails.SingleOrDefaultAsync(c => c.Id == cycleId, ct);
+
+    public Task<ReviewCycle?> FindByAssignmentAsync(Guid assignmentId, CancellationToken ct) =>
+        ReadOnly.SingleOrDefaultAsync(c => c.AssignmentId == assignmentId, ct);
+
+    public Task<Guid?> FindIdByAssignmentAsync(Guid assignmentId, CancellationToken ct) =>
+        ReadOnly.Where(c => c.AssignmentId == assignmentId).Select(c => (Guid?)c.Id).SingleOrDefaultAsync(ct);
+
+    public Task<ReviewCycle[]> ListForCourseAsync(Guid courseId, bool includeDrafts, CancellationToken ct) =>
+        ReadOnly.Include(c => c.Assignment)
+            .Where(c => c.CourseId == courseId && (includeDrafts || c.State != CycleState.Draft))
+            .OrderBy(c => c.Assignment.DisplayNumber).ThenBy(c => c.Id)
+            .ToArrayAsync(ct);
+}

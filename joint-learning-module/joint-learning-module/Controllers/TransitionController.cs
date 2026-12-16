@@ -1,4 +1,6 @@
-using Application.Cycles;
+using Application.DTO.Cycles;
+using Application.Enums;
+using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;

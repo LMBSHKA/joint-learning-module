@@ -1,4 +1,5 @@
-using Application;
+using Application.DTO.Courses;
+using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,0 +1,107 @@
+using Application.DTO.Artifacts;
+using Application.DTO.Courses;
+using Application.DTO.Cycles;
+using Application.DTO.Teams;
+using Application.Enums;
+using Data.Seeding;
+using Models.Entities;
+using Models.Enums;
+using Review.Api.DTO;
+
+namespace Review.Api.Documentation;
+
+internal static class ApiExamples
+{
+    private static Guid Id(int number) => Guid.Parse($"00000000-0000-4000-8000-{number:D12}");
+    internal static readonly Guid CycleId = Id(4);
+
+    internal static IReadOnlyDictionary<string, OperationExample> Build()
+    {
+        var teacher = new UserInfo(Id(1), "Анна Петрова");
+        var course = new CourseInfo(Id(2), "Совместное обучение", "Asia/Yekaterinburg", "Осенний семестр");
+        var assignment = new AssignmentRef(DemoData.AssignmentId, "Анализ результатов опроса", "03");
+        var orbit = new TeamInfo(Id(5), "Орбита");
+        var vector = new TeamInfo(Id(6), "Вектор");
+        var mila = new UserInfo(Id(7), "Мила Юдина");
+        var oleg = new UserInfo(Id(8), "Олег Ким");
+        var ivan = new UserInfo(Id(9), "Иван Орлов");
+        var vera = new UserInfo(Id(10), "Вера Смирнова");
+        var due = new DateTimeOffset(2030, 10, 12, 13, 0, 0, TimeSpan.Zero);
+        var deadlines = new Deadlines(due, due.AddDays(3), due.AddDays(7));
+        const string title = "Обоснованность выводов";
+        const string reason = "Взаимная проверка";
+        var draft = new Settings(new CycleRef(CycleId, CycleState.Draft, 1), course, assignment, deadlines,
+            [new Criterion(Id(11), 1, title, null)], [],
+            [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness]);
+        var updated = draft with
+        {
+            Cycle = draft.Cycle with { Version = 2 },
+            Criteria = [new Criterion(Id(12), 1, title, "Сопоставить результаты с выводами")]
+        };
+        var configured = updated with
+        {
+            Cycle = draft.Cycle with { Version = 3 },
+            Entries =
+            [
+                new EntrySummary(Id(13), 1, orbit, mila, vera, vector, reason, [Role.Teacher],
+                    null, null, ReviewState.NotStarted, 0, []),
+                new EntrySummary(Id(14), 1, vector, ivan, oleg, orbit, reason, [Role.Teacher],
+                    null, null, ReviewState.NotStarted, 0, [])
+            ]
+        };
+        var started = new Cycle(CycleId, CycleState.Submission, 4, course, assignment, deadlines,
+            configured.Criteria, configured.Entries, new Counts(2), due, []);
+        var ownEntry = started.Entries[0] with
+        {
+            AssignmentReason = null,
+            Roles = [Role.Member, Role.Coordinator],
+            AllowedActions = [AllowedAction.UploadFile]
+        };
+
+        return new Dictionary<string, OperationExample>
+        {
+            ["getMe"] = new(new Me(teacher, [new CourseAccess(course, CourseRole.Teacher, [])])),
+            ["getAssignment"] = new(new AssignmentCard(assignment, course, "Командный отчёт в PDF",
+                "Анализ ответов и выводы команды", [vector, orbit], null, [AllowedAction.CreateCycle])),
+            ["getMyCycles"] = new(new MyCycles(course, [], [assignment])),
+            ["getCycle"] = new(started with { Entries = [ownEntry], Counts = new Counts(1) }),
+            ["getTeamOptions"] = new(new TeamOptions([vector, orbit],
+                [new(mila, orbit, true, null), new(oleg, orbit, true, null)],
+                [
+                    new(mila, orbit, false, "AUTHOR_TEAM"), new(oleg, orbit, false, "AUTHOR_TEAM"),
+                    new(ivan, vector, true, null), new(vera, vector, true, null)
+                ])),
+            ["createCycle"] = new(draft, new SettingsInput(deadlines, [new(1, title)])),
+            ["getSettings"] = new(draft),
+            ["updateSettings"] = new(updated, new UpdateSettings(1, deadlines,
+                [new(1, title, updated.Criteria[0].Description)])),
+            ["replaceEntries"] = new(configured, new UpdateEntries(2,
+                [new(orbit.Id, mila.Id, vera.Id, reason), new(vector.Id, ivan.Id, oleg.Id, reason)])),
+            ["checkReadiness"] = new(new Readiness(configured.Cycle, Transition.Start, true, [],
+                new Counts(2), [], [AllowedAction.Start])),
+            ["startCycle"] = new(started, new StartInput(3)),
+            ["uploadArtifact"] = new(new ArtifactInfo(Id(15), "report.pdf", 245760,
+                Artifact.PdfMediaType, ArtifactState.Checking, null))
+        };
+    }
+
+    internal static ApiError Validation(string? operation)
+    {
+        var field = operation switch
+        {
+            "createCycle" or "updateSettings" => "criteria[0].title",
+            "replaceEntries" => "entries[0].reviewerId",
+            "getAssignment" => "assignmentId",
+            "getMyCycles" or "getTeamOptions" => "courseId",
+            "checkReadiness" => "action",
+            "startCycle" => "expectedVersion",
+            "uploadArtifact" => "file",
+            "getSettings" or "getCycle" => "cycleId",
+            _ => "body"
+        };
+        return new ApiError("VALIDATION_ERROR", "Проверьте значения полей.", "0HNC:0001")
+        {
+            Errors = new() { [field] = ["Укажите корректное значение."] }
+        };
+    }
+}

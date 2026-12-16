@@ -1,0 +1,31 @@
+using Application.Enums;
+using Application.Teams;
+using Models.Entities;
+using Models.Enums;
+
+namespace Application.Rules;
+
+internal static class CycleRules
+{
+    internal static DateTimeOffset? NextDueAt(ReviewCycle cycle) =>
+        cycle.State == CycleState.Submission ? cycle.SubmissionDueAt : null;
+
+    internal static AllowedAction[] Actions(CycleState state, Course course, CourseRole role) =>
+        role == CourseRole.Teacher && course.ClosedAt == null && state == CycleState.Draft
+            ? [AllowedAction.EditSettings, AllowedAction.EditEntries, AllowedAction.CheckReadiness] : [];
+
+    internal static Role[] Roles(ReviewCycle cycle, ReviewEntry entry, CourseMembership member,
+        TeamRoster roster)
+    {
+        if (member.Role == CourseRole.Teacher)
+            return [Role.Teacher];
+        if (cycle.State == CycleState.Draft)
+            return [];
+        if (roster.IsAuthor(entry.TeamId, member.UserId))
+            return entry.CoordinatorId == member.UserId ? [Role.Member, Role.Coordinator] : [Role.Member];
+        if (roster.CanReview(entry.TeamId, member.UserId)
+            && entry.Assignments.Any(a => a.EndedAt == null && a.ReviewerId == member.UserId))
+            return [Role.Reviewer];
+        return [];
+    }
+}

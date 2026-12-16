@@ -1,8 +1,9 @@
-using Application;
+using Application.DTO.Artifacts;
+using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
-using Models;
+using Models.Exceptions;
+using Review.Api.Filters;
 
 namespace Review.Api.Controllers;
 
@@ -22,17 +23,5 @@ public sealed class ArtifactsController(IArtifactService artifacts) : Controller
 
         await using var stream = file.OpenReadStream();
         return Accepted(await artifacts.UploadAsync(entryId, stream, file.FileName, file.ContentType, file.Length, ct));
-    }
-}
-
-[AttributeUsage(AttributeTargets.Method)]
-internal sealed class PdfRequestLimitAttribute : Attribute, IAsyncResourceFilter
-{
-    // Reject oversized envelopes before form binding. The file itself has an independent limit.
-    public async Task OnResourceExecutionAsync(ResourceExecutingContext context, ResourceExecutionDelegate next)
-    {
-        if (context.HttpContext.Request.ContentLength > Artifact.MaxSize + 128 * 1024)
-            throw DomainException.FileTooLarge();
-        await next();
     }
 }

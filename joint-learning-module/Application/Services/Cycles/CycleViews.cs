@@ -1,0 +1,40 @@
+using Application.DTO.Courses;
+using Application.DTO.Cycles;
+using Application.DTO.Teams;
+using Application.Enums;
+using Application.Extensions;
+using Application.Interfaces.Persistence;
+using Application.Interfaces.Services;
+using Application.Mapping;
+using Application.Teams;
+using Models.Entities;
+using Models.Enums;
+
+namespace Application.Services.Cycles;
+
+public sealed class CycleViews(
+    IUnitOfWork unitOfWork,
+    ITeamDirectory directory,
+    TimeProvider clock) : ICycleViews
+{
+    public async Task<Settings> SettingsAsync(ReviewCycle cycle, CancellationToken ct)
+    {
+        var roster = await directory.LoadAsync(cycle.CourseId, ct);
+        var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycle.Id, ct);
+        return cycle.ToSettings(entries.Select(e => Summary(e, roster, [Role.Teacher], cycle)).ToArray());
+    }
+
+    public EntrySummary Summary(ReviewEntry entry, TeamRoster roster, Role[] roles, ReviewCycle cycle)
+    {
+        var upload = roles.Contains(Role.Coordinator) && cycle.State == CycleState.Submission
+            && cycle.Course.ClosedAt == null && clock.GetUtcNow() < cycle.SubmissionDueAt;
+        var assignment = entry.ActiveAssignment();
+        var reviewer = assignment?.Reviewer;
+        return new EntrySummary(entry.Id, entry.Version, new TeamInfo(entry.TeamId, entry.Team.Name),
+            new UserInfo(entry.CoordinatorId, entry.Coordinator.DisplayName),
+            reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
+            reviewer == null ? null : roster.TeamOf(reviewer.Id),
+            roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, null, null, ReviewState.NotStarted, 0,
+            upload ? [AllowedAction.UploadFile] : []);
+    }
+}

@@ -1,0 +1,95 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Application.DTO.Cycles;
+using Models.Enums;
+using Tests.Support;
+
+namespace Tests.Api;
+
+public class ApiExamplesTests
+{
+    [Fact]
+    public async Task AllOperationsHaveSuccessfulExamplesAndUsableErrorFields()
+    {
+        await using var api = await ApiHost.StartAsync();
+        var doc = await api.SignIn("teacher").GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        var paths = doc.GetProperty("paths");
+        var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
+            .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
+        Assert.Equal(12, operations.Count);
+        foreach (var (name, operation) in operations)
+        {
+            var responses = operation.GetProperty("responses");
+            var success = responses.EnumerateObject().Single(r => r.Name.StartsWith('2')).Value;
+            var media = success.GetProperty("content").GetProperty("application/json");
+            Assert.True(media.TryGetProperty("example", out var example), name);
+            var reference = media.GetProperty("schema").GetProperty("$ref").GetString()!.Split('/').Last();
+            var schema = doc.GetProperty("components").GetProperty("schemas").GetProperty(reference);
+            foreach (var required in schema.GetProperty("required").EnumerateArray())
+                Assert.True(example.TryGetProperty(required.GetString()!, out _), $"{name}: {required}");
+            var invalid = Response(operation, "400").GetProperty("example");
+            Assert.NotEmpty(invalid.GetProperty("errors").EnumerateObject());
+        }
+
+        var created = Response(operations["createCycle"], "201").GetProperty("example").Deserialize<Settings>(Workflow.Json)!;
+        var started = Response(operations["startCycle"], "200").GetProperty("example").Deserialize<Cycle>(Workflow.Json)!;
+        Assert.Equal(created.Cycle.Id, started.Id);
+        Assert.Equal(CycleState.Draft, created.Cycle.State);
+        Assert.Equal(CycleState.Submission, started.State);
+        Assert.Equal(2, started.Entries.Length);
+
+        var existing = Conflict(operations["createCycle"], "CYCLE_EXISTS");
+        Assert.Equal(created.Cycle.Id, existing.GetProperty("existingCycleId").GetGuid());
+        var changed = Conflict(operations["updateSettings"], "VERSION_CONFLICT");
+        Assert.True(changed.GetProperty("currentVersion").GetInt32() > 0);
+        var blocked = Conflict(operations["startCycle"], "TRANSITION_BLOCKED");
+        Assert.NotEmpty(blocked.GetProperty("blockers").EnumerateArray());
+        var expired = Conflict(operations["uploadArtifact"], "DEADLINE_EXPIRED");
+        Assert.Equal("DEADLINE_EXPIRED", expired.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task ReadinessAndConflictAllowNullOnlyOnNullableIssueFields()
+    {
+        await using var api = await ApiHost.StartAsync();
+        var doc = await api.Client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        var schemas = doc.GetProperty("components").GetProperty("schemas");
+        var start = doc.GetProperty("paths").GetProperty("/api/v1/cycles/{cycleId}/start").GetProperty("post");
+        var example = Conflict(start, "TRANSITION_BLOCKED").GetProperty("blockers")[0];
+        Assert.Equal(JsonValueKind.Null, example.GetProperty("team").ValueKind);
+
+        foreach (var name in new[] { "Readiness", "ApiError" })
+        {
+            var items = schemas.GetProperty(name).GetProperty("properties").GetProperty("blockers").GetProperty("items");
+            Assert.Equal("#/components/schemas/Issue", items.GetProperty("$ref").GetString());
+        }
+
+        var properties = schemas.GetProperty("Issue").GetProperty("properties");
+        foreach (var field in new[] { "field", "targetType", "targetId", "team" })
+            Assert.True(AllowsNull(properties.GetProperty(field)), field);
+        var teamOptions = properties.GetProperty("team").GetProperty("oneOf");
+        Assert.Contains(teamOptions.EnumerateArray(), option =>
+            option.TryGetProperty("$ref", out var reference) && reference.GetString() == "#/components/schemas/TeamInfo");
+        Assert.False(AllowsNull(properties.GetProperty("message")));
+        Assert.False(AllowsNull(properties.GetProperty("code")));
+        Assert.False(AllowsNull(schemas.GetProperty("TeamInfo")));
+        Assert.False(AllowsNull(schemas.GetProperty("EntrySummary").GetProperty("properties").GetProperty("team")));
+    }
+
+    private static bool AllowsNull(JsonElement schema)
+    {
+        if (schema.TryGetProperty("oneOf", out var options))
+            return options.EnumerateArray().Any(AllowsNull);
+        if (!schema.TryGetProperty("type", out var type))
+            return false;
+        return type.ValueKind == JsonValueKind.Array
+            ? type.EnumerateArray().Any(t => t.GetString() == "null")
+            : type.GetString() == "null";
+    }
+
+    private static JsonElement Response(JsonElement operation, string status) =>
+        operation.GetProperty("responses").GetProperty(status).GetProperty("content").GetProperty("application/json");
+
+    private static JsonElement Conflict(JsonElement operation, string code) =>
+        Response(operation, "409").GetProperty("examples").GetProperty(code).GetProperty("value");
+}

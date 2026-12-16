@@ -1,4 +1,5 @@
-using Application.Cycles;
+using Application.DTO.Cycles;
+using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
