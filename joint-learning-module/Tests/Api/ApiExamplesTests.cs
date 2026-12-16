@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(32, operations.Count);
+        Assert.Equal(33, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -98,6 +98,11 @@ public class ApiExamplesTests
         var task = Response(operations["acceptRemark"], "200").GetProperty("example").GetProperty("task");
         Assert.Equal(candidates.GetProperty("assignees")[1].GetProperty("id").GetGuid(),
             task.GetProperty("assignee").GetProperty("id").GetGuid());
+        var reassigned = Response(operations["reassignTask"], "200").GetProperty("example");
+        Assert.Equal(task.GetProperty("dueAt").GetDateTimeOffset(),
+            reassigned.GetProperty("task").GetProperty("originalDueAt").GetDateTimeOffset());
+        Assert.Equal(task.GetProperty("assignee").GetProperty("id").GetGuid(),
+            reassigned.GetProperty("taskChanges")[0].GetProperty("previousAssignee").GetProperty("id").GetGuid());
         var eligible = Response(operations["getRemark"], "200").GetProperty("example").GetProperty("availableVersions");
         var correction = operations["submitAttempt"];
         Assert.Equal(eligible[0].GetProperty("id").GetGuid(),

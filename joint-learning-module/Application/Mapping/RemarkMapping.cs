@@ -21,22 +21,28 @@ internal static class RemarkMapping
                 a.ReviewerAssignment?.Reviewer is { } reviewer ? new UserInfo(reviewer.Id, reviewer.DisplayName) : null,
                 a.DecidedAt, a.ReturnReason)).ToArray();
 
-    internal static RemarkTaskInfo? ToTask(this Remark remark, DateTimeOffset now)
+    private static UserInfo ToAssignee(this RemarkTask task) => new(task.AssigneeId, task.Assignee.DisplayName);
+
+    private static bool IsOverdue(this Remark remark, DateTimeOffset now) =>
+        remark.State == RemarkState.Accepted && now >= remark.Task?.DueAt;
+
+    internal static RemarkTaskInfo? ToTask(this Remark remark, DateTimeOffset now, TaskChange? firstChange)
     {
         var task = remark.Task;
         if (task == null)
             return null;
-        return new RemarkTaskInfo(task.Id, new UserInfo(task.AssigneeId, task.Assignee.DisplayName),
-            task.DueAt, task.CreatedAt, remark.State == RemarkState.Accepted && now >= task.DueAt);
+        var assignee = task.ToAssignee();
+        return new RemarkTaskInfo(task.Id, assignee, task.DueAt, task.CreatedAt, remark.IsOverdue(now),
+            task.CreatedBy, firstChange?.PreviousAssignee ?? assignee, firstChange?.PreviousDueAt ?? task.DueAt);
     }
 
     internal static RemarkSummary[] ToRemarks(this ReviewEntry entry, DateTimeOffset now) =>
         entry.Remarks.OrderBy(r => r.PublishedAt).ThenBy(r => r.Id)
             .Select((r, index) =>
             {
-                var task = r.ToTask(now);
+                var task = r.Task;
                 return new RemarkSummary(r.Id, index + 1, r.State,
                     new Criterion(r.CriterionId, r.Criterion.Position, r.Criterion.Title, r.Criterion.Description),
-                    r.Problem, task?.Assignee, task?.DueAt, task?.IsOverdue ?? false);
+                    r.Problem, task?.ToAssignee(), task?.DueAt, r.IsOverdue(now));
             }).ToArray();
 }

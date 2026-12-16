@@ -122,7 +122,9 @@ public class RemarkTaskTests
         Assert.Contains("VERSION_CONFLICT", await stale.Content.ReadAsStringAsync());
         var repeat = await client.PostAsJsonAsync(command, input with { ExpectedVersion = accepted.Version });
         Assert.Equal(HttpStatusCode.Conflict, repeat.StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync($"{path}/assignees")).StatusCode);
+        var current = await (await client.GetAsync($"{path}/assignees")).ReadAsync<AssigneeOptions>();
+        Assert.Equal(accepted.Version, current.Version);
+        Assert.Equal(options.Assignees, current.Assignees);
         await using var db = database.Open();
         Assert.Equal(accepted.Task!.Assignee.Id, (await db.RemarkTasks.SingleAsync()).AssigneeId);
         Assert.Equal(1, await db.AuditLog.CountAsync(a => a.Action == "acceptRemark"));

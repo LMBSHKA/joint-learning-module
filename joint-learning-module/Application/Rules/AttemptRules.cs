@@ -10,11 +10,6 @@ internal static class AttemptRules
     internal static bool IsAssignee(VisibleRemark context, Guid actorId) =>
         context.Roles.Contains(Role.Member) && context.Remark.Task?.AssigneeId == actorId;
 
-    internal static bool CanSubmit(VisibleRemark context) =>
-        context.Entry.Cycle is { State: CycleState.Rework, Course.ClosedAt: null, ClosedAt: null } &&
-        context.Remark.State == RemarkState.Accepted && context.Remark.Task != null &&
-        !context.Remark.Attempts.Any(a => a.State == AttemptState.Pending);
-
     internal static bool Expired(VisibleRemark context, DateTimeOffset now) =>
         now >= context.Entry.Cycle.ReworkDueAt || now >= context.Remark.Task!.DueAt;
 

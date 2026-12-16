@@ -1,3 +1,4 @@
+using Application.DTO.Courses;
 using Application.Exceptions;
 using Application.Interfaces.Persistence;
 using Application.Records;
@@ -9,23 +10,31 @@ namespace Application.Services.Remarks;
 
 internal static class RemarkDecision
 {
-    internal static void Accept(VisibleRemark context, Guid actorId, Guid? assigneeId, DateTimeOffset? dueAt,
+    internal static UserInfo ValidateAssignment(VisibleRemark context, Guid? assigneeId, DateTimeOffset? dueAt,
         DateTimeOffset now)
     {
-        var (entry, remark, roster, _) = context;
+        var (entry, _, roster, _) = context;
+        var assignee = roster.Authors(entry.TeamId).SingleOrDefault(u => u.Id == assigneeId);
         var errors = new Dictionary<string, string[]>();
-        if (!assigneeId.HasValue || !roster.IsAuthor(entry.TeamId, assigneeId.Value))
+        if (assignee == null)
             errors["assigneeId"] = ["Выберите действующего участника команды авторов."];
         if (!dueAt.HasValue || dueAt <= now || dueAt > entry.Cycle.ReworkDueAt)
             errors["dueAt"] = ["Укажите будущий срок не позже окончания доработки."];
         if (errors.Count != 0)
             throw DomainException.Invalid(errors);
+        return assignee!;
+    }
 
+    internal static void Accept(VisibleRemark context, Guid actorId, Guid? assigneeId, DateTimeOffset? dueAt,
+        DateTimeOffset now)
+    {
+        var assignee = ValidateAssignment(context, assigneeId, dueAt, now);
+        var remark = context.Remark;
         remark.State = RemarkState.Accepted;
         remark.Task = new RemarkTask
         {
             RemarkId = remark.Id,
-            AssigneeId = assigneeId!.Value,
+            AssigneeId = assignee.Id,
             DueAt = dueAt!.Value.ToUniversalTime(),
             CreatedBy = actorId,
             CreatedAt = now

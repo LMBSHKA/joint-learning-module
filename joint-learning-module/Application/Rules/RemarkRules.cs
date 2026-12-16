@@ -22,6 +22,11 @@ internal static class RemarkRules
     internal static bool CanResolve(VisibleRemark context) =>
         IsActive(context) && context.Remark is { State: RemarkState.Disputed, Task: null };
 
+    internal static bool CanManageTask(VisibleRemark context) =>
+        context.Entry.Cycle is { State: CycleState.Rework, Course.ClosedAt: null, ClosedAt: null } &&
+        context.Remark is { State: RemarkState.Accepted, Task: not null } &&
+        !context.Remark.Attempts.Any(a => a.State == AttemptState.Pending);
+
     internal static AllowedAction[] Actions(VisibleRemark context, Guid actorId, DateTimeOffset now)
     {
         if (now >= CycleRules.NextDueAt(context.Entry.Cycle))
@@ -33,7 +38,9 @@ internal static class RemarkRules
             actions.AddRange([AllowedAction.GetAssignees, AllowedAction.AcceptRemark, AllowedAction.DisputeRemark]);
         if (context.Roles.Contains(Role.Teacher) && CanResolve(context))
             actions.AddRange([AllowedAction.GetAssignees, AllowedAction.ResolveDispute]);
-        if (AttemptRules.IsAssignee(context, actorId) && AttemptRules.CanSubmit(context) &&
+        if (context.Roles.Contains(Role.Coordinator) && CanManageTask(context))
+            actions.AddRange([AllowedAction.GetAssignees, AllowedAction.ReassignTask]);
+        if (AttemptRules.IsAssignee(context, actorId) && CanManageTask(context) &&
             !AttemptRules.Expired(context, now) && AttemptRules.EligibleVersions(context).Any())
             actions.Add(AllowedAction.SubmitAttempt);
         if (context.Remark.Attempts.Any(a => AttemptRules.CanDecide(context, a) &&

@@ -97,7 +97,8 @@ internal static class ApiExamples
             "Не указано число участников опроса.", "Без размера выборки нельзя оценить выводы.");
         var remark = new RemarkCard(new RemarkSummary(RemarkId, 1, RemarkState.New, review.Criteria[0],
                 publication.Problem, null, null, false), 1, assigned with { Version = 4, RemarkCount = 1 },
-            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, null, null, [], [],
+            card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, null, null,
+            [], [], [],
             [AllowedAction.ClarifyRemark]);
         var clarification = new ClarificationInput(remark.Version, "Укажите размер выборки рядом с таблицей на странице 2.");
         var clarified = remark with
@@ -131,7 +132,8 @@ internal static class ApiExamples
         {
             Dispute = null,
             Remark = clarified.Remark with { State = RemarkState.Accepted, Assignee = oleg, DueAt = acceptance.DueAt },
-            Task = new RemarkTaskInfo(Id(20), oleg, acceptance.DueAt, due.AddHours(15), false)
+            Task = new RemarkTaskInfo(Id(20), oleg, acceptance.DueAt, due.AddHours(15), false,
+                mila.Id, oleg, acceptance.DueAt)
         };
         var completed = card with
         {
@@ -167,6 +169,20 @@ internal static class ApiExamples
             new CycleRef(CycleId, rework.State, rework.Version), assignment, deadlines,
             [new WorkVersionInfo(Id(21), 2, "report-v2.pdf", 248012, Artifact.PdfMediaType,
                 due.AddDays(4), mila, false), card.ReviewVersion], [accepted.Remark]);
+        var reassignment = new ReassignInput(accepted.Version, "Олег занят проверкой другой работы.",
+            mila.Id, deadlines.ReworkDueAt);
+        var reassigned = accepted with
+        {
+            Cycle = revised.Cycle,
+            Entry = revised.Summary with { Roles = [Role.Member, Role.Coordinator, Role.Assignee] },
+            Version = accepted.Version + 1,
+            Remark = accepted.Remark with { Assignee = mila, DueAt = deadlines.ReworkDueAt },
+            Task = accepted.Task! with { Assignee = mila, DueAt = deadlines.ReworkDueAt },
+            TaskChanges = [new TaskChange(accepted.Version + 1, mila, reassignment.Reason, oleg, mila,
+                acceptance.DueAt, deadlines.ReworkDueAt, due.AddDays(5))],
+            AvailableVersions = [revised.Versions[0]],
+            AllowedActions = [AllowedAction.GetAssignees, AllowedAction.ReassignTask, AllowedAction.SubmitAttempt]
+        };
         var correction = accepted with
         {
             Cycle = revised.Cycle,
@@ -254,6 +270,7 @@ internal static class ApiExamples
             ["resolveDispute"] = new(resolved, resolution),
             ["getAssignees"] = new(new AssigneeOptions(RemarkId, clarified.Version, [mila, oleg], deadlines.ReworkDueAt)),
             ["acceptRemark"] = new(accepted, acceptance),
+            ["reassignTask"] = new(reassigned, reassignment),
             ["completeReview"] = new(completed, new CompleteReviewInput(assigned.Version)),
             ["openRework"] = new(rework, new OpenReworkInput(review.Version)),
             ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
@@ -286,6 +303,7 @@ internal static class ApiExamples
             "resolveDispute" => "reason",
             "getAssignees" => "remarkId",
             "acceptRemark" => "assigneeId",
+            "reassignTask" => "dueAt",
             "submitAttempt" => "workVersionId",
             "confirmAttempt" => "expectedVersion",
             "returnAttempt" => "reason",

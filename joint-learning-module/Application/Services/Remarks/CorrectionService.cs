@@ -31,7 +31,7 @@ public sealed class CorrectionService(
 
         var remark = context.Remark;
         remark.Advance(input.ExpectedVersion);
-        if (!AttemptRules.CanSubmit(context))
+        if (!RemarkRules.CanManageTask(context))
             throw DomainException.Blocked();
         var now = clock.GetUtcNow();
         if (AttemptRules.Expired(context, now))

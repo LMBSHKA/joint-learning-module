@@ -6,11 +6,13 @@ using Models.Entities;
 
 namespace Application.Mapping;
 
-internal sealed record RemarkHistory(Clarification[] Clarifications, DisputeInfo? Dispute, ResolutionInfo? Resolution)
+internal sealed record RemarkHistory(Clarification[] Clarifications, DisputeInfo? Dispute, ResolutionInfo? Resolution,
+    TaskChange[] TaskChanges)
 {
     internal static RemarkHistory From(AuditEntry[] events, UserInfo author, int version)
     {
         var clarifications = new List<Clarification>();
+        var changes = new List<TaskChange>();
         DisputeInfo? dispute = null;
         ResolutionInfo? resolution = null;
         foreach (var item in events.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id))
@@ -35,8 +37,15 @@ internal sealed record RemarkHistory(Clarification[] Clarifications, DisputeInfo
                             new UserInfo(item.ActorId!.Value, decision.TeacherName), item.Reason!, item.CreatedAt,
                             decision.AssigneeId, decision.DueAt);
                     break;
+                case "reassignTask":
+                    var change = JsonSerializer.Deserialize<ReassignmentEvent>(item.Changes, JsonSerializerOptions.Web)!;
+                    if (change.Version <= version)
+                        changes.Add(new TaskChange(change.Version, new UserInfo(item.ActorId!.Value, change.AuthorName),
+                            item.Reason!, change.PreviousAssignee, change.Assignee, change.PreviousDueAt, change.DueAt,
+                            item.CreatedAt));
+                    break;
             }
         }
-        return new RemarkHistory(clarifications.ToArray(), dispute, resolution);
+        return new RemarkHistory(clarifications.ToArray(), dispute, resolution, changes.OrderBy(c => c.Version).ToArray());
     }
 }
