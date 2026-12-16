@@ -22,7 +22,7 @@ public sealed class RemarksController(IRemarkService remarks) : ControllerBase
 
     [HttpGet(Name = "getRemark")]
     [EndpointSummary("Открыть замечание")]
-    [EndpointDescription("Преподаватель, участник команды авторов или назначенный рецензент с момента публикации. Возьмите remarks[].id из работы или рецензии. Карточка содержит проблему в remark.problem, обоснование в justification, возражение в dispute и решение преподавателя в resolution. В task доступны текущее и исходное назначения, в taskChanges — история изменений, в attempts — история отправок. availableVersions заполняется только для исполнителя, которому разрешено предъявить исправление.")]
+    [EndpointDescription("Преподаватель, участник команды авторов или назначенный рецензент с момента публикации. Возьмите remarks[].id из работы или рецензии. Карточка содержит проблему в remark.problem, обоснование в justification, возражение в dispute, решение по спору в resolution и отзыв в withdrawal. В task доступны текущее и исходное назначения, в taskChanges — история изменений, в attempts — история отправок. availableVersions заполняется только для исполнителя, которому разрешено предъявить исправление.")]
     public Task<RemarkCard> Get(Guid remarkId, CancellationToken ct) => remarks.GetAsync(remarkId, ct);
 
     [HttpPost("clarifications", Name = "clarifyRemark")]
@@ -30,4 +30,10 @@ public sealed class RemarksController(IRemarkService remarks) : ControllerBase
     [EndpointDescription("Автор с действующим назначением до срока текущего этапа review или rework, в том числе после завершения рецензии. Передайте remark.id из карточки, её version в expectedVersion и текст в text. Исходная формулировка сохраняется, уточнения добавляются в clarifications.")]
     public Task<RemarkCard> Clarify(Guid remarkId, ClarificationInput input, CancellationToken ct) =>
         remarks.ClarifyAsync(remarkId, input, ct);
+
+    [HttpPost("withdraw", Name = "withdrawRemark")]
+    [EndpointSummary("Отозвать принятое замечание")]
+    [EndpointDescription("Преподаватель до окончания rework для замечания accepted, включая просроченную задачу. Передайте version карточки в expectedVersion и основание в reason. Замечание перейдёт в rejected и перестанет мешать закрытию цикла. Отзыв появится в withdrawal, задача сохранится с task.isActive = false. Пока исправление на проверке, отзыв недоступен.")]
+    public Task<RemarkCard> Withdraw(Guid remarkId, WithdrawInput input, CancellationToken ct) =>
+        remarks.WithdrawAsync(remarkId, input, ct);
 }

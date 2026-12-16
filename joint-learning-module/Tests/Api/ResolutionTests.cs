@@ -69,6 +69,7 @@ public class ResolutionTests
         var rejected = await RejectAsync(api, disputed);
         Assert.Equal(RemarkState.Rejected, rejected.Remark.State);
         Assert.Null(rejected.Task);
+        Assert.Null(rejected.Withdrawal);
         var partial = await (await api.Client.GetAsync(check)).ReadAsync<Readiness>();
         Assert.False(partial.CanProceed);
         Assert.Equal(second.Remark.Id, Assert.Single(partial.Blockers).TargetId);

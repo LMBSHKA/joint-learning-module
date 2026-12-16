@@ -1,10 +1,10 @@
 using Application.DTO.Courses;
 using Application.DTO.Remarks;
+using Application.Enums;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Records;
 using Application.Validation;
-using Models.Enums;
 using Models.Exceptions;
 
 namespace Application.Services.Remarks;
@@ -25,7 +25,7 @@ public sealed class RemarkTaskService(
 
     public async Task<RemarkCard> AcceptAsync(Guid remarkId, AcceptRemarkInput input, CancellationToken ct)
     {
-        var context = await access.RequireDecisionAsync(remarkId, RemarkState.New, input.ExpectedVersion, ct);
+        var context = await access.RequireDecisionAsync(remarkId, AllowedAction.AcceptRemark, input.ExpectedVersion, ct);
         var (entry, remark, _, _) = context;
         RemarkDecision.Accept(context, entry.CoordinatorId, input.AssigneeId, input.DueAt, clock.GetUtcNow());
         audit.Record(entry.Cycle.CourseId, entry.CoordinatorId, "remark", remarkId, "acceptRemark",
@@ -37,7 +37,7 @@ public sealed class RemarkTaskService(
 
     public async Task<RemarkCard> ReassignAsync(Guid remarkId, ReassignInput input, CancellationToken ct)
     {
-        var context = await access.RequireDecisionAsync(remarkId, RemarkState.Accepted, input.ExpectedVersion, ct);
+        var context = await access.RequireDecisionAsync(remarkId, AllowedAction.ReassignTask, input.ExpectedVersion, ct);
         var (entry, remark, _, _) = context;
         var task = remark.Task!;
         if (!InputText.IsValid(input.Reason, 2000))

@@ -28,33 +28,40 @@ public sealed class RemarkAccess(
         return new VisibleRemark(entry, entry.Remarks.Single(r => r.Id == remarkId), roster, roles);
     }
 
-    public async Task<VisibleRemark> RequireDecisionAsync(Guid remarkId, RemarkState requiredState,
+    public async Task<VisibleRemark> RequireDecisionAsync(Guid remarkId, AllowedAction action,
         int expectedVersion, CancellationToken ct)
     {
         var context = await RequireVisibleAsync(remarkId, forUpdate: true, ct);
-        RequireDecision(context, requiredState, expectedVersion);
+        RequireDecision(context, action, expectedVersion);
         return context;
     }
 
     public async Task<VisibleRemark> RequireAssigneesAsync(Guid remarkId, CancellationToken ct)
     {
         var context = await RequireVisibleAsync(remarkId, forUpdate: false, ct);
-        RequireDecision(context, context.Remark.State, null);
+        var action = context.Remark.State switch
+        {
+            RemarkState.Disputed => AllowedAction.ResolveDispute,
+            RemarkState.Accepted => AllowedAction.ReassignTask,
+            _ => AllowedAction.AcceptRemark
+        };
+        RequireDecision(context, action, null);
         return context;
     }
 
-    private void RequireDecision(VisibleRemark context, RemarkState requiredState, int? expectedVersion)
+    private void RequireDecision(VisibleRemark context, AllowedAction action, int? expectedVersion)
     {
-        var role = requiredState == RemarkState.Disputed ? Role.Teacher : Role.Coordinator;
+        var role = action is AllowedAction.ResolveDispute or AllowedAction.WithdrawRemark
+            ? Role.Teacher : Role.Coordinator;
         if (!context.Roles.Contains(role))
             throw DomainException.Forbidden();
         if (expectedVersion.HasValue)
             context.Remark.Advance(expectedVersion.Value);
-        var allowed = requiredState switch
+        var allowed = action switch
         {
-            RemarkState.New => RemarkRules.CanDecideNew(context),
-            RemarkState.Disputed => RemarkRules.CanResolve(context),
-            RemarkState.Accepted => RemarkRules.CanManageTask(context),
+            AllowedAction.AcceptRemark or AllowedAction.DisputeRemark => RemarkRules.CanDecideNew(context),
+            AllowedAction.ResolveDispute => RemarkRules.CanResolve(context),
+            AllowedAction.ReassignTask or AllowedAction.WithdrawRemark => RemarkRules.CanManageTask(context),
             _ => false
         };
         if (!allowed)

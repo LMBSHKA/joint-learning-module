@@ -19,7 +19,8 @@ public sealed class DisputeService(
 {
     public async Task<RemarkCard> DisputeAsync(Guid remarkId, DisputeInput input, CancellationToken ct)
     {
-        var (entry, remark, _, _) = await access.RequireDecisionAsync(remarkId, RemarkState.New, input.ExpectedVersion, ct);
+        var (entry, remark, _, _) = await access.RequireDecisionAsync(remarkId, AllowedAction.DisputeRemark,
+            input.ExpectedVersion, ct);
         if (!InputText.IsValid(input.Reason, 2000))
             throw DomainException.Invalid(new() { ["reason"] = ["Укажите причину возражения в пределах 2000 символов."] });
 
@@ -33,7 +34,7 @@ public sealed class DisputeService(
 
     public async Task<RemarkCard> ResolveAsync(Guid remarkId, ResolveInput input, CancellationToken ct)
     {
-        var context = await access.RequireDecisionAsync(remarkId, RemarkState.Disputed, input.ExpectedVersion, ct);
+        var context = await access.RequireDecisionAsync(remarkId, AllowedAction.ResolveDispute, input.ExpectedVersion, ct);
         if (!InputText.IsValid(input.Reason, 2000))
             throw DomainException.Invalid(new() { ["reason"] = ["Обоснуйте решение в пределах 2000 символов."] });
 

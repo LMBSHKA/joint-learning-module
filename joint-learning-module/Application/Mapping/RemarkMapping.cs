@@ -2,6 +2,7 @@ using Application.DTO.Courses;
 using Application.DTO.Cycles;
 using Application.DTO.Entries;
 using Application.DTO.Remarks;
+using Application.Extensions;
 using Models.Entities;
 using Models.Enums;
 
@@ -33,7 +34,8 @@ internal static class RemarkMapping
             return null;
         var assignee = task.ToAssignee();
         return new RemarkTaskInfo(task.Id, assignee, task.DueAt, task.CreatedAt, remark.IsOverdue(now),
-            task.CreatedBy, firstChange?.PreviousAssignee ?? assignee, firstChange?.PreviousDueAt ?? task.DueAt);
+            task.CreatedBy, firstChange?.PreviousAssignee ?? assignee, firstChange?.PreviousDueAt ?? task.DueAt,
+            remark.HasActiveTask());
     }
 
     internal static RemarkSummary[] ToRemarks(this ReviewEntry entry, DateTimeOffset now) =>
@@ -43,6 +45,6 @@ internal static class RemarkMapping
                 var task = r.Task;
                 return new RemarkSummary(r.Id, index + 1, r.State,
                     new Criterion(r.CriterionId, r.Criterion.Position, r.Criterion.Title, r.Criterion.Description),
-                    r.Problem, task?.ToAssignee(), task?.DueAt, r.IsOverdue(now));
+                    r.Problem, task?.ToAssignee(), task?.DueAt, r.IsOverdue(now), r.HasActiveTask());
             }).ToArray();
 }

@@ -96,9 +96,9 @@ internal static class ApiExamples
         var publication = new PublishRemarkInput(assigned.Version, review.Criteria[0].Id,
             "Не указано число участников опроса.", "Без размера выборки нельзя оценить выводы.");
         var remark = new RemarkCard(new RemarkSummary(RemarkId, 1, RemarkState.New, review.Criteria[0],
-                publication.Problem, null, null, false), 1, assigned with { Version = 4, RemarkCount = 1 },
+                publication.Problem, null, null, false, false), 1, assigned with { Version = 4, RemarkCount = 1 },
             card.Cycle, card.ReviewVersion.Id, vera, publication.Justification, due.AddHours(12), [], null, null, null,
-            [], [], [],
+            null, [], [], [],
             [AllowedAction.ClarifyRemark]);
         var clarification = new ClarificationInput(remark.Version, "Укажите размер выборки рядом с таблицей на странице 2.");
         var clarified = remark with
@@ -131,9 +131,12 @@ internal static class ApiExamples
         var accepted = disputed with
         {
             Dispute = null,
-            Remark = clarified.Remark with { State = RemarkState.Accepted, Assignee = oleg, DueAt = acceptance.DueAt },
+            Remark = clarified.Remark with
+            {
+                State = RemarkState.Accepted, Assignee = oleg, DueAt = acceptance.DueAt, TaskActive = true
+            },
             Task = new RemarkTaskInfo(Id(20), oleg, acceptance.DueAt, due.AddHours(15), false,
-                mila.Id, oleg, acceptance.DueAt)
+                mila.Id, oleg, acceptance.DueAt, true)
         };
         var completed = card with
         {
@@ -210,10 +213,25 @@ internal static class ApiExamples
                 due.AddDays(5), AttemptState.Returned, vera, due.AddDays(5).AddHours(1), sendBack.Reason)],
             AllowedActions = [AllowedAction.ClarifyRemark]
         };
+        var withdrawal = new WithdrawInput(returned.Version, "Размер выборки уже указан в приложении.");
+        var withdrawn = returned with
+        {
+            Version = returned.Version + 1,
+            Entry = returned.Entry with
+            {
+                Roles = [Role.Teacher], AssignmentReason = reason,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf]
+            },
+            Remark = returned.Remark with { State = RemarkState.Rejected, TaskActive = false },
+            Task = returned.Task! with { IsActive = false },
+            Withdrawal = new WithdrawalInfo(teacher, withdrawal.Reason, due.AddDays(5).AddHours(2)),
+            AllowedActions = []
+        };
         var confirmed = returned with
         {
             Version = returned.Version + 2,
-            Remark = correction.Remark with { State = RemarkState.Confirmed },
+            Remark = correction.Remark with { State = RemarkState.Confirmed, TaskActive = false },
+            Task = returned.Task! with { IsActive = false },
             Attempts = [.. returned.Attempts, new AttemptInfo(Id(23), 2, attempt.WorkVersionId, 2,
                 "Страница 2, последняя строка под таблицей 1", oleg, due.AddDays(5).AddHours(2),
                 AttemptState.Confirmed, vera, due.AddDays(5).AddHours(3), null)],
@@ -271,6 +289,7 @@ internal static class ApiExamples
             ["getAssignees"] = new(new AssigneeOptions(RemarkId, clarified.Version, [mila, oleg], deadlines.ReworkDueAt)),
             ["acceptRemark"] = new(accepted, acceptance),
             ["reassignTask"] = new(reassigned, reassignment),
+            ["withdrawRemark"] = new(withdrawn, withdrawal),
             ["completeReview"] = new(completed, new CompleteReviewInput(assigned.Version)),
             ["openRework"] = new(rework, new OpenReworkInput(review.Version)),
             ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
@@ -304,6 +323,7 @@ internal static class ApiExamples
             "getAssignees" => "remarkId",
             "acceptRemark" => "assigneeId",
             "reassignTask" => "dueAt",
+            "withdrawRemark" => "reason",
             "submitAttempt" => "workVersionId",
             "confirmAttempt" => "expectedVersion",
             "returnAttempt" => "reason",

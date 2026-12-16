@@ -41,7 +41,7 @@ internal static class CycleRules
             var roles = new List<Role> { Role.Member };
             if (entry.CoordinatorId == member.UserId)
                 roles.Add(Role.Coordinator);
-            if (entry.Remarks.Any(r => r.Task?.AssigneeId == member.UserId && r.IsOpen()))
+            if (entry.Remarks.Any(r => r.Task?.AssigneeId == member.UserId && r.HasActiveTask()))
                 roles.Add(Role.Assignee);
             return roles.ToArray();
         }

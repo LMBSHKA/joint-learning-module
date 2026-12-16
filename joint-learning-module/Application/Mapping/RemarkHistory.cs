@@ -7,7 +7,7 @@ using Models.Entities;
 namespace Application.Mapping;
 
 internal sealed record RemarkHistory(Clarification[] Clarifications, DisputeInfo? Dispute, ResolutionInfo? Resolution,
-    TaskChange[] TaskChanges)
+    WithdrawalInfo? Withdrawal, TaskChange[] TaskChanges)
 {
     internal static RemarkHistory From(AuditEntry[] events, UserInfo author, int version)
     {
@@ -15,6 +15,7 @@ internal sealed record RemarkHistory(Clarification[] Clarifications, DisputeInfo
         var changes = new List<TaskChange>();
         DisputeInfo? dispute = null;
         ResolutionInfo? resolution = null;
+        WithdrawalInfo? withdrawal = null;
         foreach (var item in events.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id))
         {
             switch (item.Action)
@@ -37,6 +38,12 @@ internal sealed record RemarkHistory(Clarification[] Clarifications, DisputeInfo
                             new UserInfo(item.ActorId!.Value, decision.TeacherName), item.Reason!, item.CreatedAt,
                             decision.AssigneeId, decision.DueAt);
                     break;
+                case "withdrawRemark":
+                    var withdrawn = JsonSerializer.Deserialize<WithdrawalEvent>(item.Changes, JsonSerializerOptions.Web)!;
+                    if (withdrawn.Version <= version)
+                        withdrawal = new WithdrawalInfo(new UserInfo(item.ActorId!.Value, withdrawn.TeacherName),
+                            item.Reason!, item.CreatedAt);
+                    break;
                 case "reassignTask":
                     var change = JsonSerializer.Deserialize<ReassignmentEvent>(item.Changes, JsonSerializerOptions.Web)!;
                     if (change.Version <= version)
@@ -46,6 +53,7 @@ internal sealed record RemarkHistory(Clarification[] Clarifications, DisputeInfo
                     break;
             }
         }
-        return new RemarkHistory(clarifications.ToArray(), dispute, resolution, changes.OrderBy(c => c.Version).ToArray());
+        return new RemarkHistory(clarifications.ToArray(), dispute, resolution, withdrawal,
+            changes.OrderBy(c => c.Version).ToArray());
     }
 }

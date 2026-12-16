@@ -40,6 +40,8 @@ internal static class RemarkRules
             actions.AddRange([AllowedAction.GetAssignees, AllowedAction.ResolveDispute]);
         if (context.Roles.Contains(Role.Coordinator) && CanManageTask(context))
             actions.AddRange([AllowedAction.GetAssignees, AllowedAction.ReassignTask]);
+        if (context.Roles.Contains(Role.Teacher) && CanManageTask(context))
+            actions.Add(AllowedAction.WithdrawRemark);
         if (AttemptRules.IsAssignee(context, actorId) && CanManageTask(context) &&
             !AttemptRules.Expired(context, now) && AttemptRules.EligibleVersions(context).Any())
             actions.Add(AllowedAction.SubmitAttempt);

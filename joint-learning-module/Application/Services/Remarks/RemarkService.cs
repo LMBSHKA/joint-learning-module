@@ -10,6 +10,7 @@ using Application.Records;
 using Application.Rules;
 using Application.Validation;
 using Models.Entities;
+using Models.Enums;
 using Models.Exceptions;
 
 namespace Application.Services.Remarks;
@@ -118,6 +119,22 @@ public sealed class RemarkService(
         return await GetAsync(remarkId, ct);
     }
 
+    public async Task<RemarkCard> WithdrawAsync(Guid remarkId, WithdrawInput input, CancellationToken ct)
+    {
+        var (entry, remark, _, _) = await remarkAccess.RequireDecisionAsync(remarkId, AllowedAction.WithdrawRemark,
+            input.ExpectedVersion, ct);
+        if (!InputText.IsValid(input.Reason, 2000))
+            throw DomainException.Invalid(new() { ["reason"] = ["Укажите основание отзыва в пределах 2000 символов."] });
+
+        var teacher = access.Current;
+        remark.State = RemarkState.Rejected;
+        audit.Record(entry.Cycle.CourseId, teacher.Id, "remark", remarkId, "withdrawRemark",
+            new WithdrawalEvent(remark.Version, teacher.DisplayName, remark.Task!.Id),
+            reason: input.Reason.Trim(), fromState: "accepted", toState: "rejected");
+        await RemarkDecision.SaveAsync(unitOfWork, remarkId, input.ExpectedVersion, ct);
+        return await GetAsync(remarkId, ct);
+    }
+
     public async Task<RemarkCard> GetAsync(Guid remarkId, CancellationToken ct)
     {
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: false, ct);
@@ -136,7 +153,7 @@ public sealed class RemarkService(
         return new RemarkCard(entry.ToRemarks(now).Single(r => r.Id == remarkId), remark.Version,
             views.Summary(entry, roster, roles, cycle, hasReadyUpload), cycle.ToRef(), remark.WorkVersionId,
             author, remark.Justification, remark.PublishedAt, history.Clarifications, history.Dispute, history.Resolution,
-            remark.ToTask(now, history.TaskChanges.FirstOrDefault()), history.TaskChanges, available,
+            history.Withdrawal, remark.ToTask(now, history.TaskChanges.FirstOrDefault()), history.TaskChanges, available,
             remark.ToAttempts(entry), actions);
     }
 }

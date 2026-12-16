@@ -12,6 +12,7 @@ internal sealed class RemarkRepository(ReviewDb db) : Repository<Remark>(db), IR
     public Task<AuditEntry[]> ListCardEventsAsync(Remark remark, CancellationToken ct) =>
         Db.AuditLog.AsNoTracking().Where(a => a.EntityType == "remark" && a.EntityId == remark.Id
             && ((a.ActorId == remark.AuthorId && a.Action == "clarifyRemark") ||
-                a.Action == "disputeRemark" || a.Action == "resolveDispute" || a.Action == "reassignTask"))
+                a.Action == "disputeRemark" || a.Action == "resolveDispute" || a.Action == "reassignTask" ||
+                a.Action == "withdrawRemark"))
             .ToArrayAsync(ct);
 }
