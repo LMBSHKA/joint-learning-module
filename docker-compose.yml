@@ -28,6 +28,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080;8081"
+      Auth__SigningKey: ${JOINT_LEARNING_SIGNING_KEY:?Set JOINT_LEARNING_SIGNING_KEY in .env}
       ConnectionStrings__Review: Host=joint-learning-db;Database=joint_learning;Username=joint_learning
       PGPASSWORD: ${JOINT_LEARNING_DB_PASSWORD:?Set JOINT_LEARNING_DB_PASSWORD in .env}
       Database__ApplyMigrations: "true"
@@ -39,12 +40,12 @@ services:
       - artifacts:/app/App_Data/artifacts
     networks:
       - database
-      - galacat
+      - gateway
 
 networks:
   database:
     internal: true
-  galacat:
+  gateway:
     external: true
     name: ${JOINT_LEARNING_NETWORK:-galacat_backend}
 
