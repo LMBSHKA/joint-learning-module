@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -6,7 +7,10 @@ using System.Text;
 using System.Text.Json;
 using Application.DTO.Auth;
 using Application.DTO.Courses;
+using Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -178,6 +182,77 @@ public class AuthTests
                 (await client.PostAsJsonAsync(Register, Account with { DisplayName = new string('x', 101) })).StatusCode);
         var blocked = await client.PostAsJsonAsync(Login, new LoginInput("user@example.org", Account.Password));
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+    }
+
+    [Fact]
+    public async Task LoginQuotaCannotPreventRefreshAndNeitherQuotaPreventsLogout()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var api = await ApiHost.StartAsync(database: database);
+        var client = api.Client;
+        using var created = await client.PostAsJsonAsync(Register, Account);
+        var first = await created.ReadAsync<AuthResponse>(HttpStatusCode.Created);
+
+        async Task ExhaustAsync(string route)
+        {
+            for (var i = 0; i < 120; i++)
+            {
+                using var response = await client.PostAsJsonAsync(route, new[] { "invalid" });
+                Assert.Equal(i == 119 ? HttpStatusCode.TooManyRequests : HttpStatusCode.BadRequest, response.StatusCode);
+            }
+        }
+
+        // Registration and the successful refresh each consume the first request in their own window.
+        await ExhaustAsync(Login);
+        using var rotated = await client.PostAsJsonAsync(Refresh, new { });
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        await ExhaustAsync(Refresh);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(Logout, new { })).StatusCode);
+        Bearer(client, first.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Profile)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(-100)]
+    [InlineData(0)]
+    [InlineData(100)]
+    public async Task RotationAtJwtExpiryRejectsTheRequestWithoutSettingACookie(int offsetMilliseconds)
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var clock = new SessionClock();
+        var interceptor = new RotationDelay(clock, offsetMilliseconds);
+        await using var api = await ApiHost.StartAsync(database: database, configureServices: services =>
+        {
+            services.AddSingleton<TimeProvider>(clock);
+            services.AddDbContext<ReviewDb>(options => options.AddInterceptors(interceptor));
+        });
+        using var created = await api.Client.PostAsJsonAsync(Register, Account);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var response = await api.Client.PostAsJsonAsync(Refresh, new { });
+        var error = await response.ReadAsync<JsonElement>(HttpStatusCode.Unauthorized);
+        Assert.Equal("SESSION_EXPIRED", error.GetProperty("code").GetString());
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+        Assert.False(error.TryGetProperty("accessToken", out _));
+    }
+
+    private sealed class SessionClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } =
+            DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()).AddMilliseconds(500);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class RotationDelay(SessionClock clock, int offsetMilliseconds) : DbCommandInterceptor
+    {
+        public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+            int result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.StartsWith("UPDATE", StringComparison.Ordinal) &&
+                command.CommandText.Contains("auth_sessions"))
+                clock.Now = clock.Now.AddDays(14).AddMilliseconds(offsetMilliseconds);
+            return ValueTask.FromResult(result);
+        }
     }
 
     [Fact]

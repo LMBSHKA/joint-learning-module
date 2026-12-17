@@ -68,7 +68,7 @@ public sealed class AuthService(IAccountRepository accounts, ICredentialProtecti
         if (token is not { Length: 64 } || !token.All(char.IsAsciiHexDigit))
             throw DomainException.SessionExpired();
         var session = await accounts.FindSessionAsync(Digest(token), ct);
-        if (session == null || session.ExpiresAt <= clock.GetUtcNow().AddSeconds(1))
+        if (session == null || session.ExpiresAt <= clock.GetUtcNow())
             throw DomainException.SessionExpired();
         return session;
     }

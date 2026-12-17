@@ -183,8 +183,10 @@ public class ContractTests
     private static void CheckErrors(JsonElement responses, Endpoint endpoint)
     {
         string[] required = endpoint.Path.StartsWith("/auth/")
-            ? ["400", endpoint.Id == "register" ? "409" : "401", "413", "415", "429", "500"]
+            ? ["400", endpoint.Id == "register" ? "409" : "401", "413", "415", "500"]
             : ["400", "401", "403", "404", "500"];
+        if (endpoint.Path.StartsWith("/auth/"))
+            Assert.Equal(endpoint.Id != "logout", responses.TryGetProperty("429", out _));
         foreach (var status in required)
             Assert.True(responses.TryGetProperty(status, out _), status);
         foreach (var error in responses.EnumerateObject().Where(r => !r.Name.StartsWith('2')))

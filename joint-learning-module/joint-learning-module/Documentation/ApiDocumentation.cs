@@ -227,7 +227,8 @@ internal static class ApiDocumentation
                 Describe("401", "SESSION_EXPIRED", "Войдите в систему ещё раз.");
             Describe("413", "REQUEST_TOO_LARGE", "Размер запроса не должен превышать 8 КиБ.");
             Describe("415", "UNSUPPORTED_MEDIA_TYPE", "Используйте application/json.");
-            Describe("429", "RATE_LIMITED", "Слишком много попыток. Повторите позже.");
+            if (operation.OperationId != "logout")
+                Describe("429", "RATE_LIMITED", "Слишком много попыток. Повторите позже.");
             Describe("500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
             return;
         }

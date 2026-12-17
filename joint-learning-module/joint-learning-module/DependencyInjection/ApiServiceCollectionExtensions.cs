@@ -33,11 +33,12 @@ internal static class ApiServiceCollectionExtensions
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddFixedWindowLimiter("auth", limiter =>
-            {
-                limiter.PermitLimit = 120;
-                limiter.Window = TimeSpan.FromMinutes(1);
-            });
+            foreach (var policy in new[] { "credentials", "refresh" })
+                options.AddFixedWindowLimiter(policy, limiter =>
+                {
+                    limiter.PermitLimit = 120;
+                    limiter.Window = TimeSpan.FromMinutes(1);
+                });
         });
         services.AddAuthentication("Bearer")
             .AddScheme<AuthenticationSchemeOptions, SessionHandler>("Bearer", _ => { });

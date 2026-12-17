@@ -19,7 +19,8 @@ internal sealed class ApiHost(WebApplication app, DirectoryInfo pdfDirectory) : 
     public HttpClient Client { get; } = new() { BaseAddress = new Uri(app.Urls.Single()) };
 
     public static async Task<ApiHost> StartAsync(string environment = "Development",
-        Action<WebApplication>? configure = null, TestDatabase? database = null, bool? documentation = null)
+        Action<WebApplication>? configure = null, TestDatabase? database = null, bool? documentation = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         var builder = Program.CreateBuilder(["--environment", environment, "--urls", "http://127.0.0.1:0"]);
         builder.Logging.ClearProviders();
@@ -33,6 +34,7 @@ internal sealed class ApiHost(WebApplication app, DirectoryInfo pdfDirectory) : 
         }
         var pdf = Directory.CreateTempSubdirectory("review-test-");
         builder.Services.AddSingleton<IPdfStore>(new PdfStore(pdf.FullName));
+        configureServices?.Invoke(builder.Services);
         var app = Program.Build(builder);
         configure?.Invoke(app);
         await app.StartAsync();
