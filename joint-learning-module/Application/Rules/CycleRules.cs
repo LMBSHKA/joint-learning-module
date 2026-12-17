@@ -30,7 +30,7 @@ internal static class CycleRules
 
     internal static AllowedAction[] Actions(ReviewCycle cycle, Course course, CourseRole role, DateTimeOffset now)
     {
-        if (cycle.State is CycleState.Completed or CycleState.CompletedWithExceptions)
+        if (cycle.State is CycleState.Completed or CycleState.CompletedWithExceptions or CycleState.Cancelled)
             return [AllowedAction.ViewResult];
         if (role != CourseRole.Teacher || course.ClosedAt != null || cycle.ClosedAt != null)
             return [];
@@ -47,6 +47,7 @@ internal static class CycleRules
             actions.Add(AllowedAction.ExtendDeadline);
         if (cycle.State == CycleState.Rework)
             actions.Add(AllowedAction.ViewResult);
+        actions.Add(AllowedAction.Cancel);
         return actions.ToArray();
     }
 
@@ -66,6 +67,8 @@ internal static class CycleRules
                 roles.Add(Role.Assignee);
             return roles.ToArray();
         }
+        if (cycle.State == CycleState.Cancelled && entry.ReviewVersionId == null)
+            return [];
         if (!entry.HasException(IssueTarget.Work) && roster.CanReview(entry.TeamId, member.UserId)
             && entry.Assignments.Any(a => a.EndedAt == null && a.ReviewerId == member.UserId))
             return [Role.Reviewer];
@@ -73,8 +76,7 @@ internal static class CycleRules
     }
 
     internal static bool CanViewReview(Role[] roles, CycleState state, Guid? reviewVersionId) =>
-        roles.Contains(Role.Reviewer) &&
-            state is CycleState.Review or CycleState.Rework or CycleState.Completed or CycleState.CompletedWithExceptions
+        roles.Contains(Role.Reviewer) && state is not (CycleState.Draft or CycleState.Submission)
             && reviewVersionId.HasValue;
 
     internal static bool CanCompleteReview(ReviewCycle cycle, ReviewEntry entry) =>
@@ -82,7 +84,7 @@ internal static class CycleRules
             && !entry.HasException(IssueTarget.Review)
             && entry.ActiveAssignment() != null && entry.CurrentCompletion() == null;
 
-    internal static bool CanReplaceAssignment(ReviewCycle cycle) =>
+    internal static bool IsActive(ReviewCycle cycle) =>
         cycle.Course.ClosedAt == null && cycle.ClosedAt == null &&
         cycle.State is CycleState.Submission or CycleState.Review or CycleState.Rework;
 
@@ -111,6 +113,5 @@ internal static class CycleRules
 
     internal static bool CanViewEntry(Role[] roles, CycleState state, Guid? reviewVersionId) =>
         roles.Contains(Role.Teacher) || roles.Contains(Role.Member) ||
-        (roles.Contains(Role.Reviewer) && state is not (CycleState.Draft or CycleState.Submission)
-            && reviewVersionId.HasValue);
+        CanViewReview(roles, state, reviewVersionId);
 }

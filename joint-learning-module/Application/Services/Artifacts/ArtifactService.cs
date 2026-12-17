@@ -104,8 +104,7 @@ public sealed class ArtifactService(
             var result = await inspector.InspectAsync(artifact, ct);
             if (result != artifact.State)
             {
-                // The cycle may have closed or the coordinator changed during inspection.
-                if (await unitOfWork.Artifacts.TrySaveInspectionAsync(artifact, result, ct))
+                if (await SaveInspectionAsync(artifact, result, ct))
                     artifact.State = result;
                 else
                 {
@@ -125,5 +124,15 @@ public sealed class ArtifactService(
         };
         return new ArtifactInfo(artifact.Id, artifact.Filename, artifact.SizeBytes, artifact.MediaType,
             artifact.State, errorCode);
+    }
+
+    private async Task<bool> SaveInspectionAsync(Artifact artifact, ArtifactState result, CancellationToken ct)
+    {
+        // The cycle may have closed or the coordinator changed during inspection.
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockForEntryAsync(artifact.ReviewEntryId, ct);
+        var saved = await unitOfWork.Artifacts.TrySaveInspectionAsync(artifact, result, ct);
+        await transaction.CommitAsync(ct);
+        return saved;
     }
 }

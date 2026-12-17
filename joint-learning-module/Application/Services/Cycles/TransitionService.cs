@@ -91,6 +91,30 @@ public sealed class TransitionService(
     public Task<Cycle> CloseWithExceptionsAsync(Guid cycleId, CloseWithExceptionsInput input, CancellationToken ct) =>
         AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.CloseWithExceptions, input.Exceptions, ct);
 
+    public async Task<Cycle> CancelAsync(Guid cycleId, CancelInput input, CancellationToken ct)
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockAsync(cycleId, ct);
+        var cycle = await unitOfWork.ReviewCycles.FindWithDetailsForUpdateAsync(cycleId, ct)
+            ?? throw DomainException.NotFound();
+        var teacher = await access.RequireTeacherAsync(cycle.CourseId, ct);
+        cycle.Advance(input.ExpectedVersion);
+        if (!CycleRules.IsActive(cycle))
+            throw DomainException.Blocked();
+        if (!InputText.IsValid(input.Reason, 2000))
+            throw DomainException.Invalid(new() { ["reason"] = ["Укажите причину отмены в пределах 2000 символов."] });
+
+        var reason = input.Reason.Trim();
+        var previous = JsonNamingPolicy.CamelCase.ConvertName(cycle.State.ToString());
+        var entries = await unitOfWork.ReviewEntries.ListForUpdateAsync(cycleId, ct);
+        cycle.State = CycleState.Cancelled;
+        cycle.ClosedAt = clock.GetUtcNow().ToMicrosecondPrecision();
+        ExcludeOpenRemarks(cycle, entries, _ => reason);
+        audit.Record(cycle.CourseId, teacher.UserId, "cycle", cycle.Id, "cancel",
+            new { cycle.Version, cycle.ClosedAt }, reason: reason, fromState: previous, toState: "cancelled");
+        return await SaveTransitionAsync(cycle, entries, teacher, transaction, ct);
+    }
+
     private async Task<Cycle> AdvanceAfterReviewsAsync(Guid cycleId, int expectedVersion, Transition action,
         RemarkExceptionInput[] exceptions, CancellationToken ct)
     {
@@ -133,6 +157,12 @@ public sealed class TransitionService(
                 new { cycle.Version, cycle.ClosedAt, reviewsCompleted = entries.Length },
                 fromState: "rework", toState: "completed");
         }
+        return await SaveTransitionAsync(cycle, entries, teacher, transaction, ct);
+    }
+
+    private async Task<Cycle> SaveTransitionAsync(ReviewCycle cycle, ReviewEntry[] entries, CourseMembership teacher,
+        IUnitOfWorkTransaction transaction, CancellationToken ct)
+    {
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         await unitOfWork.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

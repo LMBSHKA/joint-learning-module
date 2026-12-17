@@ -60,14 +60,14 @@ internal static class ApiDocumentation
         if ((type == typeof(ReturnAttemptInput) || type == typeof(DisputeInput) ||
             type == typeof(ResolveInput) || type == typeof(ReassignInput) || type == typeof(WithdrawInput) ||
             type == typeof(ReplacementInput) || type == typeof(ExtendDeadlineInput) || type == typeof(AddExceptionInput) ||
-            type == typeof(RemarkExceptionInput))
+            type == typeof(RemarkExceptionInput) || type == typeof(CancelInput))
             && schema.Properties?["reason"] is OpenApiSchema reasonText)
         {
             reasonText.MinLength = 1;
             reasonText.MaxLength = 2000;
         }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода, пропуска или продления срока — версию цикла. Для действий с замечанием и в exceptions[] используйте версию самого замечания. При конфликте перечитайте объект.";
+            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода, пропуска, продления срока или отмены — версию цикла. Для действий с замечанием и в exceptions[] используйте версию самого замечания. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -180,6 +180,7 @@ internal static class ApiDocumentation
             case "updateSettings":
             case "extendDeadline":
             case "addException":
+            case "cancelCycle":
             case "replaceEntries":
                 Add("409", stale, blocked);
                 break;

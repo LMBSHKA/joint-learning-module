@@ -20,7 +20,7 @@ internal sealed class ReviewCycleRepository(ReviewDb db) : Repository<ReviewCycl
                 $"SELECT id FROM review_cycles WHERE id = (SELECT cycle_id FROM remarks WHERE id = {remarkId}) FOR SHARE", ct)
             : Task.CompletedTask;
 
-    // A review must still be open when publishing or completing it.
+    // Keep the stage stable while saving an inspection, publishing or completing a review.
     public Task LockForEntryAsync(Guid entryId, CancellationToken ct) =>
         Db.Database.IsNpgsql()
             ? Db.Database.ExecuteSqlAsync(
@@ -30,6 +30,10 @@ internal sealed class ReviewCycleRepository(ReviewDb db) : Repository<ReviewCycl
     public Task<AuditEntry[]> ListExtensionsAsync(Guid cycleId, CancellationToken ct) =>
         Db.AuditLog.AsNoTracking().Where(a => a.EntityType == "cycle" && a.EntityId == cycleId &&
             a.Action == "extendDeadline").ToArrayAsync(ct);
+
+    public Task<string?> FindCancellationReasonAsync(Guid cycleId, CancellationToken ct) =>
+        Db.AuditLog.Where(a => a.EntityType == "cycle" && a.EntityId == cycleId && a.Action == "cancel")
+            .Select(a => a.Reason).SingleOrDefaultAsync(ct);
 
     private IQueryable<ReviewCycle> WithDetails =>
         Entities.Include(c => c.Course).Include(c => c.Assignment).Include(c => c.Criteria);

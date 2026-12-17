@@ -51,4 +51,10 @@ public sealed class TransitionController(ITransitionService transitions, IReview
     [EndpointDescription("Преподаватель на этапе rework. Проверьте readiness?action=closeWithExceptions. В expectedVersion передайте cycle.version. Для каждого элемента openRemarks добавьте в exceptions его remarkId, version в expectedVersion и отдельную причину в reason. Если остались только оформленные пропуски, передайте пустой массив. При отсутствии исключений используйте close. При конфликте перечитайте готовность. Все изменения сохраняются вместе.")]
     public Task<Cycle> CloseWithExceptions(Guid cycleId, CloseWithExceptionsInput input, CancellationToken ct) =>
         transitions.CloseWithExceptionsAsync(cycleId, input, ct);
+
+    [HttpPost("cancel", Name = "cancelCycle")]
+    [EndpointSummary("Отменить запущенный цикл")]
+    [EndpointDescription("Преподаватель на этапе submission, review или rework, в том числе после истечения срока. Укажите версию цикла в expectedVersion и общую причину отмены в reason (1–2000 символов). Открытые замечания станут исключениями с этой причиной, задачи прекратятся. Доступно только чтение. При повторе сервер вернёт 409 без новых событий. Проверьте итог в getCycleResult.")]
+    public Task<Cycle> Cancel(Guid cycleId, CancelInput input, CancellationToken ct) =>
+        transitions.CancelAsync(cycleId, input, ct);
 }

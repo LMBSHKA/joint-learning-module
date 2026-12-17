@@ -6,5 +6,5 @@ public enum AllowedAction
     ViewEntry, UploadFile, SubmitVersion, ViewPdf, ViewReview, CompleteReview,
     OpenRework, Close, ViewResult, PublishRemark, ClarifyRemark, GetAssignees, AcceptRemark, SubmitAttempt,
     ConfirmAttempt, ReturnAttempt, DisputeRemark, ResolveDispute, ReassignTask, WithdrawRemark, ReplaceAssignment,
-    ExtendDeadline, AddException, CloseWithExceptions
+    ExtendDeadline, AddException, CloseWithExceptions, Cancel
 }

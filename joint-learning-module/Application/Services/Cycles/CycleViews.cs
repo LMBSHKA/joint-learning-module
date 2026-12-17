@@ -73,7 +73,7 @@ public sealed class CycleViews(
                 actions.Add(AllowedAction.PublishRemark);
             }
         }
-        if (roles.Contains(Role.Teacher) && CycleRules.CanReplaceAssignment(cycle) &&
+        if (roles.Contains(Role.Teacher) && CycleRules.IsActive(cycle) &&
             clock.GetUtcNow() < CycleRules.NextDueAt(cycle))
             actions.Add(AllowedAction.ReplaceAssignment);
         if (roles.Contains(Role.Teacher) && CycleRules.MissingTarget(cycle, entry) != null)
@@ -84,6 +84,7 @@ public sealed class CycleViews(
             { NoRemarks: true } => ReviewState.CompletedWithoutRemarks,
             { } => ReviewState.Completed,
             null when entry.HasException(IssueTarget.Review) => ReviewState.Excluded,
+            null when entry.ReviewVersionId.HasValue && cycle.State == CycleState.Cancelled => ReviewState.Cancelled,
             null when entry.ReviewVersionId.HasValue => ReviewState.Open,
             _ => ReviewState.NotStarted
         };

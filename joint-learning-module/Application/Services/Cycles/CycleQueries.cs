@@ -61,8 +61,10 @@ public sealed class CycleQueries(
         if (!overview.AllowedActions.Contains(AllowedAction.ViewResult))
             throw DomainException.Blocked();
 
+        var reason = cycle.State == CycleState.Cancelled
+            ? await unitOfWork.ReviewCycles.FindCancellationReasonAsync(cycleId, ct) : null;
         return new CycleResult(cycle.ToRef(), overview.Assignment, overview.Counts, overview.Entries, entries.ToExceptions(),
-            cycle.ClosedAt, overview.AllowedActions.Where(a => a != AllowedAction.ViewResult).ToArray());
+            cycle.ClosedAt, reason, overview.AllowedActions.Where(a => a != AllowedAction.ViewResult).ToArray());
     }
 
     private async Task<(Cycle Overview, List<ReviewEntry> Entries)> OverviewAsync(ReviewCycle cycle,

@@ -76,7 +76,7 @@ internal static class ApiExamples
             Version = 5,
             Counts = new Counts(2, 2),
             NextDueAt = deadlines.ReviewDueAt,
-            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline],
+            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline, AllowedAction.Cancel],
             Entries = started.Entries.Select((entry, index) => entry with
             {
                 Version = 3,
@@ -191,7 +191,8 @@ internal static class ApiExamples
                 AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
             }).ToArray(),
             NextDueAt = deadlines.ReworkDueAt,
-            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline, AllowedAction.ViewResult]
+            AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline, AllowedAction.ViewResult,
+                AllowedAction.Cancel]
         };
         var revised = new Entry(accepted.Entry with
             {
@@ -308,6 +309,11 @@ internal static class ApiExamples
         };
         var closeInput = new CloseWithExceptionsInput(rework.Version,
             [new RemarkExceptionInput(open.RemarkId, open.Version, "Команда не успела повторно предъявить исправление.")]);
+        var cancellation = new CancelInput(rework.Version, "Задание снято с курса.");
+        var cancelled = exceptional with { State = CycleState.Cancelled };
+        var cancelledAt = due.AddDays(6);
+        var excluded = new CycleException(IssueTarget.Remark, open.RemarkId, orbit, cancellation.Reason,
+            cancelledAt, open.EntryId, open.Number);
         return new Dictionary<string, OperationExample>
         {
             ["getMe"] = new(new Me(teacher, [new CourseAccess(course, CourseRole.Teacher, [])])),
@@ -331,7 +337,7 @@ internal static class ApiExamples
                 new Counts(2, 2, 2, 1, 1), [], [open], [AllowedAction.CloseWithExceptions])),
             ["startCycle"] = new(started with
             {
-                AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline]
+                AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline, AllowedAction.Cancel]
             }, new StartInput(3)),
             ["extendDeadline"] = new(extended, extension),
             ["addException"] = new(skipped, skip),
@@ -354,8 +360,9 @@ internal static class ApiExamples
             ["openRework"] = new(rework, new OpenReworkInput(review.Version)),
             ["closeCycle"] = new(closed, new CloseInput(rework.Version)),
             ["closeWithExceptions"] = new(exceptional, closeInput),
-            ["getCycleResult"] = new(new CycleResult(new CycleRef(CycleId, closed.State, closed.Version),
-                assignment, closed.Counts, closed.Entries, [], due.AddDays(6), [])),
+            ["cancelCycle"] = new(cancelled, cancellation),
+            ["getCycleResult"] = new(new CycleResult(new CycleRef(CycleId, cancelled.State, cancelled.Version),
+                assignment, cancelled.Counts, cancelled.Entries, [excluded], cancelledAt, cancellation.Reason, [])),
             ["getEntry"] = new(revised),
             ["replaceAssignment"] = new(replaced, replacement),
             ["submitVersion"] = new(submitted, new SubmitVersionInput(1, Id(15))),
@@ -374,7 +381,7 @@ internal static class ApiExamples
             "replaceEntries" => "entries[0].reviewerId",
             "replaceAssignment" => "userId",
             "extendDeadline" => "dueAt",
-            "addException" => "reason",
+            "addException" or "cancelCycle" => "reason",
             "closeWithExceptions" => "exceptions[0].reason",
             "getAssignment" => "assignmentId",
             "getMyCycles" or "getTeamOptions" => "courseId",

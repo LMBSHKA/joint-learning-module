@@ -95,7 +95,7 @@ public sealed class AssignmentService(
         var entry = await unitOfWork.ReviewEntries.FindForReviewAsync(entryId, forUpdate: true, ct)
             ?? throw DomainException.NotFound();
         entry.Advance(input.ExpectedVersion);
-        if (!CycleRules.CanReplaceAssignment(entry.Cycle))
+        if (!CycleRules.IsActive(entry.Cycle))
             throw DomainException.Blocked();
         var now = clock.GetUtcNow();
         if (now >= CycleRules.NextDueAt(entry.Cycle))

@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(38, operations.Count);
+        Assert.Equal(39, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -88,9 +88,19 @@ public class ApiExamplesTests
             var issue = Conflict(operations[name], "TRANSITION_BLOCKED").GetProperty("blockers")[0];
             Assert.Equal("MISSING_REVIEW", issue.GetProperty("code").GetString());
         }
+        var closed = Response(operations["closeCycle"], "200").GetProperty("example").Deserialize<Cycle>(Workflow.Json)!;
+        Assert.Equal(CycleState.Completed, closed.State);
+        Assert.Equal(new Counts(2, 2, 2, 1, 0, 1), closed.Counts);
+        var cancelled = Response(operations["cancelCycle"], "200").GetProperty("example").Deserialize<Cycle>(Workflow.Json)!;
+        Assert.Equal(CycleState.Cancelled, cancelled.State);
         var result = Response(operations["getCycleResult"], "200").GetProperty("example").Deserialize<CycleResult>(Workflow.Json)!;
-        Assert.Equal(CycleState.Completed, result.Cycle.State);
-        Assert.Equal(new Counts(2, 2, 2, 1, 0, 1), result.Counts);
+        Assert.Equal(cancelled.State, result.Cycle.State);
+        Assert.Equal(cancelled.Counts, result.Counts);
+        Assert.NotNull(result.ClosedAt);
+        Assert.Equal(result.CancellationReason, Assert.Single(result.Exceptions).Reason);
+        Assert.True(Response(operations["cancelCycle"], "400").GetProperty("example").GetProperty("errors")
+            .TryGetProperty("reason", out _));
+        Conflict(operations["cancelCycle"], "TRANSITION_BLOCKED");
         var confirmed = Response(operations["confirmAttempt"], "200").GetProperty("example");
         Assert.Equal("confirmed", confirmed.GetProperty("remark").GetProperty("state").GetString());
         var returned = Response(operations["returnAttempt"], "200").GetProperty("example");
