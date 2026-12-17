@@ -6,7 +6,11 @@
 
 1. Создайте `.env` по образцу [.env.example](../.env.example). Задайте два разных случайных пароля для администратора PostgreSQL и роли приложения, например двумя вызовами `openssl rand -hex 32`. Храните файл только на сервере с правами владельца.
 2. Выполните `docker compose config --quiet`, затем `docker compose up -d --build`. Проверьте `docker compose ps` и `docker compose logs --tail=80 joint-learning-service`.
-3. Откройте [Scalar](http://127.0.0.1:5017/joint-learning/scalar/) и [OpenAPI](http://127.0.0.1:5017/joint-learning/openapi/v1.json) на хосте Docker. Для проверки с другого компьютера используйте Nginx или SSH-туннель. Порт хоста можно изменить в `JOINT_LEARNING_PORT`.
+3. Откройте [Scalar](http://galacat.xyz:5017/scalar/) и [OpenAPI](http://galacat.xyz:5017/openapi/v1.json) напрямую, без Nginx. Для локальной проверки используйте [Scalar на хосте Docker](http://127.0.0.1:5017/scalar/). Проверьте ответ командой `curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5017/scalar/`. Ожидается `200`. Ключ `-I` отправляет HEAD, для которого Scalar может вернуть `405`.
+
+Compose публикует только порт документации `5017:8081`. По умолчанию он слушает на всех IPv4-интерфейсах. Для доступа извне сервер должен принимать TCP на порту 5017. Порт хоста задаётся в `JOINT_LEARNING_PORT`. Для доступа только с сервера установите `JOINT_LEARNING_BIND_ADDRESS=127.0.0.1` в `.env`. После обновления выполните `docker compose up -d --build` в корне этого репозитория.
+
+Используйте прямой HTTP-адрес только для просмотра документации. Не вводите туда токены. Для запросов с авторизацией откройте Scalar по HTTPS через Nginx. API слушает порт 8080 в сети Docker. Запросы к `/api/v1/...` на порту документации получают `404`.
 
 Nginx должен быть подключён к той же сети и передавать на `http://joint-learning-service:8080` пути API `/api/v1/...`, документации `/joint-learning/scalar/` со всеми ресурсами и `/joint-learning/openapi/v1.json` без переименования. Расположите правила выше обработки неизвестных API, статики и SPA. Для PDF разрешите тело запроса до 21 МиБ с учётом multipart. После настройки прокси проверьте [документацию на GalaCat](https://galacat.xyz/joint-learning/scalar/).
 

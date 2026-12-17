@@ -21,5 +21,5 @@ RUN apt-get update \
 COPY --from=build /publish/ ./
 USER $APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080
-EXPOSE 8080
+EXPOSE 8080 8081
 ENTRYPOINT ["dotnet", "joint-learning-module.dll"]

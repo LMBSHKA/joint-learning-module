@@ -27,12 +27,14 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080;8081"
       ConnectionStrings__Review: Host=joint-learning-db;Database=joint_learning;Username=joint_learning
       PGPASSWORD: ${JOINT_LEARNING_DB_PASSWORD:?Set JOINT_LEARNING_DB_PASSWORD in .env}
       Database__ApplyMigrations: "true"
       Documentation__Enabled: "${JOINT_LEARNING_DOCS_ENABLED:-true}"
+      Documentation__Port: "8081"
     ports:
-      - "127.0.0.1:${JOINT_LEARNING_PORT:-5017}:8080"
+      - "${JOINT_LEARNING_BIND_ADDRESS:-0.0.0.0}:${JOINT_LEARNING_PORT:-5017}:8081"
     volumes:
       - artifacts:/app/App_Data/artifacts
     networks:

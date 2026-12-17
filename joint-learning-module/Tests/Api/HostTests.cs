@@ -32,24 +32,26 @@ public class HostTests
         Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync("/joint-learning/openapi/v1.json")).StatusCode);
     }
 
-    [Fact]
-    public async Task ProductionCanExposeDocumentationWithoutExposingCourseData()
+    [Theory]
+    [InlineData("")]
+    [InlineData("/joint-learning")]
+    public async Task ProductionCanExposeDocumentationWithoutExposingCourseData(string prefix)
     {
         await using var api = await ApiHost.StartAsync("Production", documentation: true);
-        var scalar = await api.Client.GetStringAsync("/joint-learning/scalar/");
-        Assert.Contains("joint-learning/openapi/v1.json", scalar);
+        var scalar = await api.Client.GetStringAsync($"{prefix}/scalar/");
+        var documentPath = $"{prefix}/openapi/v1.json";
+        Assert.Contains($"\"url\":\"{documentPath.TrimStart('/')}\"", scalar);
         foreach (var script in new[] { "scalar.js", "scalar.aspnetcore.js" })
         {
             Assert.Contains($"src=\"{script}\"", scalar);
-            using var response = await api.Client.GetAsync($"/joint-learning/scalar/{script}");
+            using var response = await api.Client.GetAsync($"{prefix}/scalar/{script}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
-        var document = await api.Client.GetFromJsonAsync<JsonElement>("/joint-learning/openapi/v1.json");
+        var document = await api.Client.GetFromJsonAsync<JsonElement>(documentPath);
         var server = Assert.Single(document.GetProperty("servers").EnumerateArray());
         Assert.Equal("/", server.GetProperty("url").GetString());
         Assert.True(document.GetProperty("paths").TryGetProperty("/api/v1/me", out _));
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.Client.GetAsync("/api/v1/me")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync("/scalar")).StatusCode);
     }
 
     [Fact]

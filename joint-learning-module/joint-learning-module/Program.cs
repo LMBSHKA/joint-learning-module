@@ -46,14 +46,26 @@ public static class Program
         app.UseExceptionHandler(handler => handler.Run(ApiErrors.HandleAsync));
         app.UseStatusCodePages(context => ApiErrors.WriteStatusAsync(context.HttpContext));
 
+        // The published HTTP port serves documentation only. API traffic comes through the gateway.
+        if (app.Configuration.GetValue<int?>("Documentation:Port") is int port)
+        {
+            app.Use(async (context, next) =>
+            {
+                if (context.Connection.LocalPort == port && !IsDocumentation(context.Request.Path))
+                {
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    return;
+                }
+                await next(context);
+            });
+        }
+
         var showDocs = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing");
         if (app.Configuration.GetValue("Documentation:Enabled", showDocs))
         {
-            var prefix = app.Environment.IsProduction() ? "/joint-learning" : "";
-            var document = prefix + "/openapi/{documentName}.json";
-            app.MapOpenApi(document);
-            app.MapScalarApiReference(prefix + "/scalar", options =>
-                options.WithOpenApiRoutePattern(document).DisableDefaultFonts());
+            MapDocumentation(app, "");
+            if (app.Environment.IsProduction())
+                MapDocumentation(app, "/joint-learning");
         }
 
         app.UseHttpsRedirection();
@@ -61,5 +73,20 @@ public static class Program
         app.UseAuthorization();
         app.MapControllers();
         return app;
+    }
+
+    private static bool IsDocumentation(PathString path)
+    {
+        if (path.StartsWithSegments("/joint-learning", out var rest))
+            path = rest;
+        return path.StartsWithSegments("/scalar") || path.StartsWithSegments("/openapi");
+    }
+
+    private static void MapDocumentation(WebApplication app, string prefix)
+    {
+        var document = prefix + "/openapi/{documentName}.json";
+        app.MapOpenApi(document);
+        app.MapScalarApiReference(prefix + "/scalar", options =>
+            options.WithOpenApiRoutePattern(document).DisableDefaultFonts());
     }
 }
