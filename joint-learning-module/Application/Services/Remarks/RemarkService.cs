@@ -26,6 +26,8 @@ public sealed class RemarkService(
 {
     public async Task<RemarkCard> PublishAsync(Guid entryId, PublishRemarkInput input, Guid key, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockForEntryAsync(entryId, ct);
         var entry = await unitOfWork.ReviewEntries.FindForReviewAsync(entryId, forUpdate: true, ct)
             ?? throw DomainException.NotFound();
         var cycle = entry.Cycle;
@@ -66,11 +68,14 @@ public sealed class RemarkService(
         }
         catch (Exception error) when (error is PersistenceException or DomainException { Code: "VERSION_CONFLICT" })
         {
+            await transaction.RollbackAsync(ct);
             if (await PreviousAsync(entryId, input, key, ct) is Guid winner)
                 return await GetAsync(winner, ct);
             throw;
         }
-        return await GetAsync(remark.Id, ct);
+        var result = await GetAsync(remark.Id, ct);
+        await transaction.CommitAsync(ct);
+        return result;
     }
 
     private async Task<Guid?> PreviousAsync(Guid entryId, PublishRemarkInput input, Guid key, CancellationToken ct)

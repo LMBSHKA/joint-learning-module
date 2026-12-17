@@ -1,9 +1,13 @@
 using Models.Entities;
+using Models.Enums;
 
 namespace Application.Extensions;
 
 internal static class ReviewEntryExtensions
 {
+    internal static bool HasException(this ReviewEntry entry, IssueTarget target) =>
+        entry.Exceptions.Any(e => e.TargetType == target);
+
     internal static ReviewerAssignment? ActiveAssignment(this ReviewEntry entry) =>
         entry.Assignments.SingleOrDefault(a => a.EndedAt == null);
 

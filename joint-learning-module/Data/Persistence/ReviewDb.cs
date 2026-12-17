@@ -24,6 +24,7 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     public DbSet<Remark> Remarks => Set<Remark>();
     public DbSet<RemarkTask> RemarkTasks => Set<RemarkTask>();
     public DbSet<CorrectionAttempt> CorrectionAttempts => Set<CorrectionAttempt>();
+    public DbSet<ReviewException> ReviewExceptions => Set<ReviewException>();
 
     public DbSet<WorkVersion> WorkVersions => Set<WorkVersion>();
     public DbSet<Artifact> Artifacts => Set<Artifact>();
@@ -129,6 +130,21 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
         attempts.HasOne(a => a.ReviewerAssignment).WithMany()
             .HasForeignKey(a => new { a.ReviewerAssignmentId, a.ReviewEntryId })
             .HasPrincipalKey(r => new { r.Id, r.ReviewEntryId });
+
+        var exceptions = model.Entity<ReviewException>();
+        exceptions.Property(x => x.TargetType).HasConversion<string>();
+        exceptions.Property(x => x.Reason).HasMaxLength(2000);
+        exceptions.HasIndex(x => new { x.CycleId, x.TargetType, x.TargetId }).IsUnique();
+        exceptions.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy);
+        exceptions.HasOne<ReviewEntry>().WithMany(e => e.Exceptions)
+            .HasForeignKey(x => new { x.ReviewEntryId, x.CycleId })
+            .HasPrincipalKey(e => new { e.Id, e.CycleId });
+        exceptions.HasOne<Remark>().WithMany()
+            .HasForeignKey(x => new { x.RemarkId, x.ReviewEntryId })
+            .HasPrincipalKey(r => new { r.Id, r.ReviewEntryId });
+        exceptions.ToTable(t => t.HasCheckConstraint("ck_review_exception_target",
+            "(target_type IN ('Work', 'Review') AND target_id = review_entry_id AND remark_id IS NULL) OR " +
+            "(target_type = 'Remark' AND remark_id IS NOT NULL AND target_id = remark_id)"));
 
         var artifacts = model.Entity<Artifact>();
         artifacts.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);

@@ -39,8 +39,12 @@ public sealed class TransitionService(
                     action == Transition.OpenRework ? AllowedAction.OpenRework : AllowedAction.Close),
             _ => throw DomainException.Invalid(new() { ["action"] = ["Укажите доступный переход."] })
         };
+        AllowedAction[] actions = issues.Length == 0 ? [next] : [];
+        if (issues.Any(i => i.Code is "MISSING_WORK" or "MISSING_REVIEW" &&
+            entries.Any(e => e.Id == i.TargetId && CycleRules.MissingTarget(cycle, e) == i.TargetType)))
+            actions = [AllowedAction.AddException];
         return new Readiness(cycle.ToRef(), action, issues.Length == 0, issues, entries.ToCounts(),
-            [], issues.Length == 0 ? [next] : []);
+            entries.ToExceptions(), actions);
     }
 
     public async Task<Cycle> StartAsync(Guid cycleId, StartInput input, CancellationToken ct)
@@ -91,7 +95,8 @@ public sealed class TransitionService(
         {
             cycle.State = CycleState.Rework;
             audit.Record(cycle.CourseId, teacher.UserId, "cycle", cycle.Id, "openRework",
-                new { cycle.Version, reviewsCompleted = entries.Length }, fromState: "review", toState: "rework");
+                new { cycle.Version, reviewsCompleted = entries.Count(e => e.CurrentCompletion() != null) },
+                fromState: "review", toState: "rework");
         }
         else
         {
@@ -125,7 +130,7 @@ public sealed class TransitionService(
 
         foreach (var entry in entries)
         {
-            entry.ReviewVersionId = entry.Versions.Single(v => v.Number == 1).Id;
+            entry.ReviewVersionId = entry.Versions.SingleOrDefault(v => v.Number == 1)?.Id;
             entry.Version++;
         }
         cycle.State = CycleState.Review;

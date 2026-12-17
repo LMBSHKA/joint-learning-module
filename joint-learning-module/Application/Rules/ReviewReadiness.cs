@@ -31,7 +31,8 @@ internal static class ReviewReadiness
             var original = entry.Versions.SingleOrDefault(v => v.Number == 1);
             if (original == null)
             {
-                blockers.Add(new("MISSING_WORK", "Команда ещё не сдала работу.", null, IssueTarget.Work, entry.Id, team));
+                if (!entry.HasException(IssueTarget.Work))
+                    blockers.Add(new("MISSING_WORK", "Команда ещё не сдала работу.", null, IssueTarget.Work, entry.Id, team));
                 continue;
             }
 

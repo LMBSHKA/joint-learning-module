@@ -76,11 +76,14 @@ public sealed class CycleViews(
         if (roles.Contains(Role.Teacher) && CycleRules.CanReplaceAssignment(cycle) &&
             clock.GetUtcNow() < CycleRules.NextDueAt(cycle))
             actions.Add(AllowedAction.ReplaceAssignment);
+        if (roles.Contains(Role.Teacher) && CycleRules.MissingTarget(cycle, entry) != null)
+            actions.Add(AllowedAction.AddException);
         var completed = entry.CompletedAssignment();
         var reviewState = completed?.Completion switch
         {
             { NoRemarks: true } => ReviewState.CompletedWithoutRemarks,
             { } => ReviewState.Completed,
+            null when entry.HasException(IssueTarget.Review) => ReviewState.Excluded,
             null when entry.ReviewVersionId.HasValue => ReviewState.Open,
             _ => ReviewState.NotStarted
         };
@@ -91,7 +94,7 @@ public sealed class CycleViews(
             reviewer == null ? null : new UserInfo(reviewer.Id, reviewer.DisplayName),
             reviewer == null ? null : roster.TeamOf(reviewer.Id),
             roles.Contains(Role.Teacher) ? assignment?.Reason : null, roles, entry.ReviewVersionId, latest,
-            reviewState, entry.Remarks.Count,
+            reviewState, entry.Remarks.Count, entry.HasException(IssueTarget.Work),
             completed == null ? null : new UserInfo(completed.ReviewerId, completed.Reviewer.DisplayName),
             actions.ToArray());
     }

@@ -60,6 +60,14 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 12. На этапе доработки преподаватель видит предварительную сводку в `GET /api/v1/cycles/{cycleId}/result`. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=close`. Используйте полученную `cycle.version` как `expectedVersion` в `POST /api/v1/cycles/{cycleId}/close`. Повторите запрос сводки. После закрытия заполнено `closedAt`, участникам доступны итоги по видимым им работам. При двух рецензиях без замечаний у преподавателя `counts.reviewsCompleted` равно 2, `counts.remarks` равно 0.
 
+### Пропуск работы или рецензии
+
+До или после окончания срока текущего этапа преподаватель может оформить пропуск. При проверке готовности `openReview` выберите препятствие `MISSING_WORK` с типом `work`, при `openRework` — `MISSING_REVIEW` с типом `review`. В `POST /api/v1/cycles/{cycleId}/exceptions` передайте `cycle.version` в `expectedVersion`, поля `targetType` и `targetId` из препятствия и основание в `reason`. Для обоих типов `targetId` равен ID работы. Ответ содержит актуальную готовность. Каждый этап преподаватель открывает отдельной командой с обновлённой версией цикла.
+
+После пропуска работы сдача недоступна, `workExcluded` равно `true`, а `reviewVersionId` остаётся пустым. Для пропуска рецензии по этой же работе укажите второе основание. После него `reviewState` равно `excluded`, публиковать замечания и завершать эту рецензию нельзя. Ранее опубликованные замечания остаются в работе.
+
+В `exceptions` проверки готовности и сводки видны оба основания. `counts.exceptions` учитывает каждый пропуск отдельно. Счётчики `submitted` и `reviewsCompleted` включают только реальные сдачи и завершения. Обычное закрытие цикла с исключениями блокируется с кодом `EXCEPTIONS_EXIST`.
+
 ### Продление срока этапа
 
 Преподаватель может продлить текущий этап `submission`, `review` или `rework`, даже если его срок уже истёк. В `GET /api/v1/cycles/{cycleId}` проверьте `state` и `nextDueAt`. Для `POST /api/v1/cycles/{cycleId}/extensions` передайте `version` обзора в `expectedVersion`, основание в `reason` и новый срок с часовым смещением в `dueAt`. Дата должна быть в будущем и строго позже прежней. Сдача заканчивается раньше рецензирования, рецензирование — раньше доработки.

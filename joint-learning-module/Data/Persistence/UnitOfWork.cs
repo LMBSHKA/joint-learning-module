@@ -24,6 +24,7 @@ public sealed class UnitOfWork(ReviewDb db) : IUnitOfWork
     public IWorkVersionRepository WorkVersions { get; } = new WorkVersionRepository(db);
     public IRemarkRepository Remarks { get; } = new RemarkRepository(db);
     public ICorrectionAttemptRepository CorrectionAttempts { get; } = new CorrectionAttemptRepository(db);
+    public IRepository<ReviewException> ReviewExceptions { get; } = new Repository<ReviewException>(db);
     public IArtifactRepository Artifacts { get; } = new ArtifactRepository(db);
     public IRepository<AuditEntry> AuditLog { get; } = new Repository<AuditEntry>(db);
 

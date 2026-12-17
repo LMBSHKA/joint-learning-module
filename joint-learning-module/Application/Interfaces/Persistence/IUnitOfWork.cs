@@ -18,6 +18,7 @@ public interface IUnitOfWork
     IWorkVersionRepository WorkVersions { get; }
     IRemarkRepository Remarks { get; }
     ICorrectionAttemptRepository CorrectionAttempts { get; }
+    IRepository<ReviewException> ReviewExceptions { get; }
     IArtifactRepository Artifacts { get; }
     IRepository<AuditEntry> AuditLog { get; }
 

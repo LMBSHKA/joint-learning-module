@@ -7,6 +7,7 @@ using Application.Enums;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Models.Enums;
 using Review.Api.DTO;
 using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
@@ -58,14 +59,14 @@ internal static class ApiDocumentation
         }
         if ((type == typeof(ReturnAttemptInput) || type == typeof(DisputeInput) ||
             type == typeof(ResolveInput) || type == typeof(ReassignInput) || type == typeof(WithdrawInput) ||
-            type == typeof(ReplacementInput) || type == typeof(ExtendDeadlineInput))
+            type == typeof(ReplacementInput) || type == typeof(ExtendDeadlineInput) || type == typeof(AddExceptionInput))
             && schema.Properties?["reason"] is OpenApiSchema reasonText)
         {
             reasonText.MinLength = 1;
             reasonText.MaxLength = 2000;
         }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода или продления срока — версию цикла, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
+            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода, исключения или продления срока — версию цикла, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -177,6 +178,7 @@ internal static class ApiDocumentation
                 break;
             case "updateSettings":
             case "extendDeadline":
+            case "addException":
             case "replaceEntries":
                 Add("409", stale, blocked);
                 break;
@@ -224,9 +226,12 @@ internal static class ApiDocumentation
                         new TeamInfo(Guid.Parse("00000000-0000-4000-8000-000000000006"), "Вектор"))
                 };
                 if (operation.OperationId == "closeCycle")
+                {
                     issues.Add(new("OPEN_REMARK", "Замечание ещё не закрыто.", null,
                         IssueTarget.Remark, ApiExamples.RemarkId,
                         new TeamInfo(Guid.Parse("00000000-0000-4000-8000-000000000005"), "Орбита")));
+                    issues.Add(new("EXCEPTIONS_EXIST", "Для цикла с исключениями обычное закрытие недоступно.", null));
+                }
                 Add("409", stale, blocked with
                 {
                     Message = "Устраните препятствия для перехода.",

@@ -1,3 +1,3 @@
-namespace Application.Enums;
+namespace Models.Enums;
 
 public enum IssueTarget { Work, Review, Remark }

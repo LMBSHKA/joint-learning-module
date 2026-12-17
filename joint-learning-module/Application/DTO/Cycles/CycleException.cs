@@ -1,5 +1,5 @@
 using Application.DTO.Teams;
-using Application.Enums;
+using Models.Enums;
 
 namespace Application.DTO.Cycles;
 

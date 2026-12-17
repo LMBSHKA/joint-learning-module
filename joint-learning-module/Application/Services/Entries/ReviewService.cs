@@ -24,6 +24,8 @@ public sealed class ReviewService(
 
     public async Task<Review> CompleteAsync(Guid entryId, CompleteReviewInput input, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockForEntryAsync(entryId, ct);
         var visible = await RequireReviewerAsync(entryId, forUpdate: true, ct);
         var entry = visible.Entry;
         var cycle = entry.Cycle;
@@ -60,6 +62,7 @@ public sealed class ReviewService(
                 throw DomainException.Conflict(current.Version);
             throw;
         }
+        await transaction.CommitAsync(ct);
         return Describe(visible);
     }
 

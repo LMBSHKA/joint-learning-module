@@ -8,6 +8,7 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
 {
     private IQueryable<ReviewEntry> WithReviewers =>
         ReadOnly.AsSingleQuery().Include(e => e.Versions).ThenInclude(v => v.Artifact)
+            .Include(e => e.Exceptions)
             .Include(e => e.Remarks).ThenInclude(r => r.Task)
             .Include(e => e.Team).Include(e => e.Coordinator)
             .Include(e => e.Assignments.Where(a => a.EndedAt == null || a.Completion != null)).ThenInclude(a => a.Reviewer)
@@ -31,7 +32,7 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
             a.Action == "replaceAssignment").ToArrayAsync(ct);
 
     public Task<ReviewEntry?> FindForSubmissionAsync(Guid entryId, CancellationToken ct) =>
-        Entities.Include(e => e.Cycle).Include(e => e.Versions)
+        Entities.Include(e => e.Cycle).Include(e => e.Versions).Include(e => e.Exceptions)
             .SingleOrDefaultAsync(e => e.Id == entryId, ct);
 
     public Task<ReviewEntry?> FindForReviewAsync(Guid entryId, bool forUpdate, CancellationToken ct)
@@ -51,7 +52,7 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
     }
 
     public Task<ReviewEntry?> FindWithCycleAsync(Guid entryId, CancellationToken ct) =>
-        ReadOnly.Include(e => e.Cycle).SingleOrDefaultAsync(e => e.Id == entryId, ct);
+        ReadOnly.Include(e => e.Cycle).Include(e => e.Exceptions).SingleOrDefaultAsync(e => e.Id == entryId, ct);
 
     public Task<ReviewEntry[]> ListForCycleAsync(Guid cycleId, CancellationToken ct) =>
         WithReviewers.Where(e => e.CycleId == cycleId).ToArrayAsync(ct);

@@ -1,4 +1,5 @@
 using Application.DTO.Cycles;
+using Application.DTO.Teams;
 using Application.Extensions;
 using Application.Rules;
 using Models.Entities;
@@ -26,7 +27,14 @@ internal static class CycleMapping
             entries.Count(e => e.CurrentCompletion() != null),
             entries.Sum(e => e.Remarks.Count), entries.Sum(e => e.Remarks.Count(r => r.IsOpen())),
             entries.Sum(e => e.Remarks.Count(r => r.State == RemarkState.Confirmed)),
-            entries.Sum(e => e.Remarks.Count(r => r.State == RemarkState.Rejected)));
+            entries.Sum(e => e.Remarks.Count(r => r.State == RemarkState.Rejected)),
+            entries.Sum(e => e.Exceptions.Count));
+
+    internal static CycleException[] ToExceptions(this IEnumerable<ReviewEntry> entries) =>
+        entries.SelectMany(entry => entry.Exceptions, (entry, item) => (entry, item))
+            .OrderBy(e => e.item.CreatedAt).ThenBy(e => e.item.Id)
+            .Select(e => new CycleException(e.item.TargetType, e.item.TargetId,
+                new TeamInfo(e.entry.TeamId, e.entry.Team.Name), e.item.Reason, e.item.CreatedAt)).ToArray();
 
     internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member, Counts counts,
         DeadlineExtension[] extensions, DateTimeOffset now) =>

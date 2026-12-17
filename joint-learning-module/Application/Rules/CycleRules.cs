@@ -78,11 +78,26 @@ internal static class CycleRules
 
     internal static bool CanCompleteReview(ReviewCycle cycle, ReviewEntry entry) =>
         cycle.State == CycleState.Review && cycle.Course.ClosedAt == null && entry.ReviewVersionId.HasValue
+            && !entry.HasException(IssueTarget.Review)
             && entry.ActiveAssignment() != null && entry.CurrentCompletion() == null;
 
     internal static bool CanReplaceAssignment(ReviewCycle cycle) =>
         cycle.Course.ClosedAt == null && cycle.ClosedAt == null &&
         cycle.State is CycleState.Submission or CycleState.Review or CycleState.Rework;
+
+    internal static IssueTarget? MissingTarget(ReviewCycle cycle, ReviewEntry entry)
+    {
+        if (cycle.Course.ClosedAt != null || cycle.ClosedAt != null)
+            return null;
+        return cycle.State switch
+        {
+            CycleState.Submission when entry.Versions.Count == 0 && !entry.HasException(IssueTarget.Work) =>
+                IssueTarget.Work,
+            CycleState.Review when !entry.Assignments.Any(a => a.Completion != null) &&
+                !entry.HasException(IssueTarget.Review) => IssueTarget.Review,
+            _ => null
+        };
+    }
 
     internal static void AdvanceReview(ReviewEntry entry, int expectedVersion, DateTimeOffset now)
     {

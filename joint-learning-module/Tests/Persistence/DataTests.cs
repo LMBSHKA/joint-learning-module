@@ -3,6 +3,8 @@ using Data.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Models.Entities;
+using Models.Enums;
 using Tests.Support;
 
 namespace Tests.Persistence;
@@ -106,6 +108,50 @@ public class DataTests
         Assert.Equal(System.Net.HttpStatusCode.Created, response.StatusCode);
         var attempt = await db.CorrectionAttempts.SingleAsync();
         Assert.Equal(card.AvailableVersions[0].Id, attempt.WorkVersionId);
+    }
+
+    [Fact]
+    public async Task ExceptionUpgradePreservesAttemptsAndConstrainsTargetsToTheirEntryAndCycle()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var api = await ApiHost.StartAsync(database: database);
+        var card = await api.PrepareAttemptAsync(database);
+        var attempt = await api.SubmitCorrectionAsync(card);
+        await using var db = database.Open();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.MigrateAsync("AddCorrectionAttempts");
+            await db.Database.MigrateAsync();
+        }
+        Assert.False(await db.ReviewExceptions.AnyAsync());
+        Assert.Equal(attempt.Id, (await db.CorrectionAttempts.SingleAsync()).Id);
+        Assert.Equal(card.Task!.Id, (await db.RemarkTasks.SingleAsync()).Id);
+        var teacher = await db.Users.SingleAsync(u => u.Subject == "demo:teacher");
+        var other = await db.ReviewEntries.SingleAsync(e => e.Id != card.Entry.Id);
+        ReviewException Item(Guid cycleId, Guid entryId, IssueTarget type, Guid targetId, Guid? remarkId = null) =>
+            new()
+            {
+                CycleId = cycleId, ReviewEntryId = entryId, TargetType = type, TargetId = targetId, RemarkId = remarkId,
+                CreatedBy = teacher.Id, CreatedAt = DateTimeOffset.UtcNow, Reason = "Основание"
+            };
+        foreach (var invalid in new[]
+        {
+            Item(Guid.NewGuid(), other.Id, IssueTarget.Work, other.Id),
+            Item(card.Cycle.Id, other.Id, IssueTarget.Review, card.Entry.Id),
+            Item(card.Cycle.Id, other.Id, IssueTarget.Remark, card.Remark.Id, card.Remark.Id),
+            Item(card.Cycle.Id, card.Entry.Id, IssueTarget.Remark, card.Remark.Id)
+        })
+        {
+            db.ReviewExceptions.Add(invalid);
+            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            db.ChangeTracker.Clear();
+        }
+
+        db.ReviewExceptions.Add(Item(card.Cycle.Id, card.Entry.Id, IssueTarget.Remark, card.Remark.Id, card.Remark.Id));
+        await db.SaveChangesAsync();
+        db.ReviewExceptions.Add(Item(card.Cycle.Id, card.Entry.Id, IssueTarget.Remark, card.Remark.Id, card.Remark.Id));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Equal(1, await db.ReviewExceptions.CountAsync());
     }
 
     [Fact]

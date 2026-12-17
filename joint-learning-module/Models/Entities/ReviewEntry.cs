@@ -15,6 +15,7 @@ public class ReviewEntry : IVersioned
     public Guid? ReviewVersionId { get; set; }
     public List<WorkVersion> Versions { get; } = [];
     public List<Remark> Remarks { get; } = [];
+    public List<ReviewException> Exceptions { get; } = [];
     public int Version { get; set; } = 1;
     public List<ReviewerAssignment> Assignments { get; } = [];
 }

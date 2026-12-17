@@ -47,15 +47,15 @@ internal static class ApiExamples
             Entries =
             [
                 new EntrySummary(Id(13), 1, orbit, mila, vera, vector, reason, [Role.Teacher],
-                    null, null, ReviewState.NotStarted, 0, null, []),
+                    null, null, ReviewState.NotStarted, 0, false, null, []),
                 new EntrySummary(Id(14), 1, vector, ivan, oleg, orbit, reason, [Role.Teacher],
-                    null, null, ReviewState.NotStarted, 0, null, [])
+                    null, null, ReviewState.NotStarted, 0, false, null, [])
             ]
         };
         var started = new Cycle(CycleId, CycleState.Submission, 4, course, assignment, deadlines,
             configured.Criteria, configured.Entries.Select(e => e with
             {
-                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ReplaceAssignment]
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ReplaceAssignment, AllowedAction.AddException]
             }).ToArray(), new Counts(2), due, [], []);
         var ownEntry = started.Entries[0] with
         {
@@ -83,10 +83,18 @@ internal static class ApiExamples
                 LatestVersionNumber = 1,
                 ReviewVersionId = Id(16 + index),
                 ReviewState = ReviewState.Open,
-                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment,
+                    AllowedAction.AddException]
             }).ToArray()
         };
 
+        var skip = new AddExceptionInput(6, IssueTarget.Review, Id(13), "Без работы проверка невозможна.");
+        var skipped = new Readiness(new CycleRef(CycleId, CycleState.Review, skip.ExpectedVersion + 1),
+            Transition.OpenRework, true, [], new Counts(2, 1, 1, Exceptions: 2),
+            [
+                new CycleException(IssueTarget.Work, skip.TargetId, orbit, "Команда не сдала PDF.", due),
+                new CycleException(skip.TargetType, skip.TargetId, orbit, skip.Reason, deadlines.ReviewDueAt)
+            ], [AllowedAction.OpenRework]);
         var extension = new ExtendDeadlineInput(review.Version, deadlines.ReviewDueAt.AddDays(1),
             "На консультации разобрали дополнительные критерии.");
         var extended = review with
@@ -140,7 +148,8 @@ internal static class ApiExamples
             Entry = disputed.Entry with
             {
                 Roles = [Role.Teacher], AssignmentReason = reason,
-                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment,
+                    AllowedAction.AddException]
             },
             Remark = disputed.Remark with { State = RemarkState.Rejected },
             Resolution = new ResolutionInfo(resolution.Decision, teacher, resolution.Reason, due.AddHours(16), null, null)
@@ -176,7 +185,8 @@ internal static class ApiExamples
             {
                 Version = 4,
                 ReviewState = ReviewState.CompletedWithoutRemarks,
-                ReviewCompletedBy = e.Reviewer
+                ReviewCompletedBy = e.Reviewer,
+                AllowedActions = [AllowedAction.ViewEntry, AllowedAction.ViewPdf, AllowedAction.ReplaceAssignment]
             }).ToArray(),
             NextDueAt = deadlines.ReworkDueAt,
             AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline, AllowedAction.ViewResult]
@@ -313,6 +323,7 @@ internal static class ApiExamples
                 AllowedActions = [AllowedAction.CheckReadiness, AllowedAction.ExtendDeadline]
             }, new StartInput(3)),
             ["extendDeadline"] = new(extended, extension),
+            ["addException"] = new(skipped, skip),
             ["openReview"] = new(review, new OpenReviewInput(4)),
             ["getReview"] = new(card),
             ["publishRemark"] = new(remark, publication),
@@ -351,6 +362,7 @@ internal static class ApiExamples
             "replaceEntries" => "entries[0].reviewerId",
             "replaceAssignment" => "userId",
             "extendDeadline" => "dueAt",
+            "addException" => "reason",
             "getAssignment" => "assignmentId",
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",

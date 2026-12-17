@@ -20,17 +20,19 @@ internal static class CompletionReadiness
             return [new("MISSING_TEAMS", "В цикле нет работ.", "entries")];
 
         var blockers = new List<Issue>();
+        if (action == Transition.Close && entries.Any(e => e.Exceptions.Count != 0))
+            blockers.Add(new("EXCEPTIONS_EXIST", "Для цикла с исключениями обычное закрытие недоступно.", null));
         foreach (var entry in entries)
         {
             var team = new TeamInfo(entry.TeamId, entry.Team.Name);
             var pinned = entry.Versions.SingleOrDefault(v => v.Id == entry.ReviewVersionId);
-            if (pinned == null)
+            if (pinned == null && !entry.HasException(IssueTarget.Work))
                 blockers.Add(new("MISSING_WORK", "Нет закреплённой версии работы.", null,
                     IssueTarget.Work, entry.Id, team));
-            else if (action == Transition.Close &&
+            else if (pinned != null && action == Transition.Close &&
                 await ReviewReadiness.CheckFileAsync(cycle, pinned, team, store, ct) is { } issue)
                 blockers.Add(issue);
-            if (entry.CurrentCompletion() == null)
+            if (entry.CurrentCompletion() == null && !entry.HasException(IssueTarget.Review))
                 blockers.Add(new("MISSING_REVIEW", "Рецензент ещё не завершил проверку.", null,
                     IssueTarget.Review, entry.Id, team));
             if (action == Transition.Close)

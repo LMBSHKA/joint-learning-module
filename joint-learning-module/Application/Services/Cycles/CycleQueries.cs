@@ -48,7 +48,8 @@ public sealed class CycleQueries(
         var cycle = await unitOfWork.ReviewCycles.FindWithDetailsAsync(cycleId, ct)
             ?? throw DomainException.NotFound();
         var member = await access.RequireAsync(cycle.CourseId, ct);
-        return await OverviewAsync(cycle, member, ct);
+        var (overview, _) = await OverviewAsync(cycle, member, ct);
+        return overview;
     }
 
     public async Task<CycleResult> ResultAsync(Guid cycleId, CancellationToken ct)
@@ -56,15 +57,16 @@ public sealed class CycleQueries(
         var cycle = await unitOfWork.ReviewCycles.FindWithDetailsAsync(cycleId, ct)
             ?? throw DomainException.NotFound();
         var member = await access.RequireAsync(cycle.CourseId, ct);
-        var overview = await OverviewAsync(cycle, member, ct);
+        var (overview, entries) = await OverviewAsync(cycle, member, ct);
         if (!overview.AllowedActions.Contains(AllowedAction.ViewResult))
             throw DomainException.Blocked();
 
-        return new CycleResult(cycle.ToRef(), overview.Assignment, overview.Counts, overview.Entries, [],
+        return new CycleResult(cycle.ToRef(), overview.Assignment, overview.Counts, overview.Entries, entries.ToExceptions(),
             cycle.ClosedAt, overview.AllowedActions.Where(a => a != AllowedAction.ViewResult).ToArray());
     }
 
-    private async Task<Cycle> OverviewAsync(ReviewCycle cycle, CourseMembership member, CancellationToken ct)
+    private async Task<(Cycle Overview, List<ReviewEntry> Entries)> OverviewAsync(ReviewCycle cycle,
+        CourseMembership member, CancellationToken ct)
     {
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycle.Id, ct);
@@ -83,6 +85,7 @@ public sealed class CycleQueries(
         }
         if (visible.Count == 0 && member.Role != CourseRole.Teacher)
             throw DomainException.NotFound();
-        return await views.OverviewAsync(cycle, visible.ToArray(), member, visibleEntries.ToCounts(), ct);
+        var overview = await views.OverviewAsync(cycle, visible.ToArray(), member, visibleEntries.ToCounts(), ct);
+        return (overview, visibleEntries);
     }
 }

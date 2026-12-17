@@ -1,3 +1,4 @@
+using Application.Extensions;
 using Models.Entities;
 using Models.Enums;
 using Models.Exceptions;
@@ -7,7 +8,7 @@ namespace Application.Rules;
 internal static class SubmissionRules
 {
     internal static bool CanSubmit(ReviewCycle cycle, ReviewEntry entry, bool hasVersions) =>
-        cycle.ClosedAt == null && cycle.State switch
+        cycle.ClosedAt == null && !entry.HasException(IssueTarget.Work) && cycle.State switch
         {
             CycleState.Submission => !hasVersions,
             CycleState.Rework => hasVersions && entry.ReviewVersionId.HasValue,

@@ -664,6 +664,65 @@ namespace Data.Migrations
                     b.ToTable("review_entries");
                 });
 
+            modelBuilder.Entity("Models.Entities.ReviewException", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid?>("RemarkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("remark_id");
+
+                    b.Property<Guid>("ReviewEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_entry_id");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("RemarkId", "ReviewEntryId");
+
+                    b.HasIndex("ReviewEntryId", "CycleId");
+
+                    b.HasIndex("CycleId", "TargetType", "TargetId")
+                        .IsUnique();
+
+                    b.ToTable("review_exceptions", t =>
+                        {
+                            t.HasCheckConstraint("ck_review_exception_target", "(target_type IN ('Work', 'Review') AND target_id = review_entry_id AND remark_id IS NULL) OR (target_type = 'Remark' AND remark_id IS NOT NULL AND target_id = remark_id)");
+                        });
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewerAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1096,6 +1155,28 @@ namespace Data.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("Models.Entities.ReviewException", b =>
+                {
+                    b.HasOne("Models.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Models.Entities.Remark", null)
+                        .WithMany()
+                        .HasForeignKey("RemarkId", "ReviewEntryId")
+                        .HasPrincipalKey("Id", "ReviewEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Models.Entities.ReviewEntry", null)
+                        .WithMany("Exceptions")
+                        .HasForeignKey("ReviewEntryId", "CycleId")
+                        .HasPrincipalKey("Id", "CycleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Models.Entities.ReviewerAssignment", b =>
                 {
                     b.HasOne("Models.Entities.ReviewEntry", null)
@@ -1184,6 +1265,8 @@ namespace Data.Migrations
             modelBuilder.Entity("Models.Entities.ReviewEntry", b =>
                 {
                     b.Navigation("Assignments");
+
+                    b.Navigation("Exceptions");
 
                     b.Navigation("Remarks");
 
