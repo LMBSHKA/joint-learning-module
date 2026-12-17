@@ -9,7 +9,7 @@ using Models.Enums;
 namespace Review.Api.Controllers;
 
 [ApiController, Authorize, Route("api/v1/cycles"), Tags("Вход в модуль и обзор")]
-public sealed class CyclesController(ICycleQueries cycles) : ControllerBase
+public sealed class CyclesController(ICycleQueries cycles, ICycleEvents events) : ControllerBase
 {
     [HttpGet(Name = "getMyCycles")]
     [EndpointSummary("Мои циклы")]
@@ -28,6 +28,12 @@ public sealed class CyclesController(ICycleQueries cycles) : ControllerBase
     public Task<CycleQueue> Queue(Guid cycleId, [FromQuery] RemarkState? state, [FromQuery] ReviewState? reviewState,
         [FromQuery] Guid? teamId, [FromQuery] bool? overdue, CancellationToken ct) =>
         cycles.QueueAsync(cycleId, state, reviewState, teamId, overdue, ct);
+
+    [HttpGet("{cycleId}/history", Name = "getCycleHistory")]
+    [EndpointSummary("Получить журнал цикла, работы или замечания")]
+    [EndpointDescription("Возьмите cycleId из items[].cycle.id в getMyCycles. Преподаватель читает журнал с черновика, участник — события своей работы с запуска, действующий рецензент — события назначенной работы после закрепления версии. Завершение и отмена сохраняют чтение при наличии прав. Из getCycleQueue передайте entryId из entries[].entry.id для истории работы с замечаниями или remarkId из remarks[].id для одного замечания. Для недоступных объектов и несовместимой пары вернётся 404. Порядок от ранних событий к поздним, при равном createdAt — по id.")]
+    public Task<CycleHistory> History(Guid cycleId, [FromQuery] Guid? entryId, [FromQuery] Guid? remarkId,
+        CancellationToken ct) => events.HistoryAsync(cycleId, entryId, remarkId, ct);
 
     [HttpGet("{cycleId}/result", Name = "getCycleResult")]
     [EndpointSummary("Получить сводку и итог цикла")]

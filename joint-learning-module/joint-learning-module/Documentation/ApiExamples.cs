@@ -320,6 +320,18 @@ internal static class ApiExamples
             new QueueEntry(rework.Entries[0] with { Version = 5, ReviewState = ReviewState.Completed, RemarkCount = 1 },
                 due.AddDays(2), false, [accepted.Remark with { IsOverdue = true }])
         ]);
+        var history = new CycleHistory(revised.Cycle,
+        [
+            new HistoryItem(Id(19), due.AddHours(13), vera, "clarifyRemark", assigned.Id, orbit, RemarkId, 1,
+                null, null, null) { Text = clarification.Text },
+            new HistoryItem(Id(31), due.AddHours(15), mila, "acceptRemark", assigned.Id, orbit, RemarkId, 1,
+                "new", "accepted", null) { CurrentUser = oleg, DueAt = acceptance.DueAt },
+            new HistoryItem(Id(32), due.AddDays(5), mila, "reassignTask", assigned.Id, orbit, RemarkId, 1,
+                null, null, reassignment.Reason)
+            {
+                PreviousUser = oleg, CurrentUser = mila, PreviousDueAt = acceptance.DueAt, DueAt = reassignment.DueAt
+            }
+        ]);
         return new Dictionary<string, OperationExample>
         {
             ["getMe"] = new(new Me(teacher, [new CourseAccess(course, CourseRole.Teacher, [])])),
@@ -328,6 +340,7 @@ internal static class ApiExamples
             ["getMyCycles"] = new(new MyCycles(course, [], [assignment])),
             ["getCycle"] = new(started with { Entries = [ownEntry], Counts = new Counts(1) }),
             ["getCycleQueue"] = new(queue),
+            ["getCycleHistory"] = new(history),
             ["getTeamOptions"] = new(new TeamOptions([vector, orbit],
                 [new(mila, orbit, true, null), new(oleg, orbit, true, null)],
                 [
@@ -392,6 +405,7 @@ internal static class ApiExamples
             "closeWithExceptions" => "exceptions[0].reason",
             "getAssignment" => "assignmentId",
             "getCycleQueue" => "state",
+            "getCycleHistory" => "remarkId",
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
             "startCycle" or "openReview" or "completeReview" or "openRework" or "closeCycle" => "expectedVersion",

@@ -1,3 +1,4 @@
+using System.Data;
 using Application.Exceptions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Repositories;
@@ -26,10 +27,16 @@ public sealed class UnitOfWork(ReviewDb db) : IUnitOfWork
     public ICorrectionAttemptRepository CorrectionAttempts { get; } = new CorrectionAttemptRepository(db);
     public IRepository<ReviewException> ReviewExceptions { get; } = new Repository<ReviewException>(db);
     public IArtifactRepository Artifacts { get; } = new ArtifactRepository(db);
-    public IRepository<AuditEntry> AuditLog { get; } = new Repository<AuditEntry>(db);
+    public IAuditRepository AuditLog { get; } = new AuditRepository(db);
 
     public async Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken ct) =>
         new UnitOfWorkTransaction(await db.Database.BeginTransactionAsync(ct));
+
+    public async Task<IUnitOfWorkTransaction> BeginReadSnapshotAsync(CancellationToken ct)
+    {
+        var isolation = db.Database.IsNpgsql() ? IsolationLevel.RepeatableRead : IsolationLevel.Serializable;
+        return new UnitOfWorkTransaction(await db.Database.BeginTransactionAsync(isolation, ct));
+    }
 
     public async Task SaveChangesAsync(CancellationToken ct)
     {

@@ -31,6 +31,7 @@ internal static class ModuleServiceCollectionExtensions
         services.AddScoped<ICourseAccessService, CourseAccessService>();
         services.AddScoped<ICourseService, CourseService>();
         services.AddScoped<IAuditTrail, AuditTrail>();
+        services.AddScoped<ICycleEvents, CycleEvents>();
         services.AddScoped<IDraftEditor, DraftEditor>();
         services.AddScoped<IDraftService, DraftService>();
         services.AddScoped<ITeamDirectory, TeamDirectory>();

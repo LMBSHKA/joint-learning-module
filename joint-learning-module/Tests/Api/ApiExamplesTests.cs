@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(40, operations.Count);
+        Assert.Equal(41, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -54,6 +54,14 @@ public class ApiExamplesTests
         var filters = queueOperation.GetProperty("parameters").EnumerateArray()
             .Where(p => p.GetProperty("in").GetString() == "query").Select(p => p.GetProperty("name").GetString());
         Assert.Equal(["overdue", "reviewState", "state", "teamId"], filters.Order());
+        var journal = Response(operations["getCycleHistory"], "200").GetProperty("example")
+            .Deserialize<CycleHistory>(Workflow.Json)!;
+        var clarification = Assert.Single(journal.Items, item => item.Action == "clarifyRemark");
+        Assert.False(string.IsNullOrWhiteSpace(clarification.Text));
+        var change = Assert.Single(journal.Items, item => item.Action == "reassignTask");
+        Assert.Equal(clarification.RemarkId, change.RemarkId);
+        Assert.NotEqual(change.PreviousUser, change.CurrentUser);
+        Assert.True(change.PreviousDueAt < change.DueAt);
         var skipped = Response(operations["addException"], "200").GetProperty("example").Deserialize<Readiness>(Workflow.Json)!;
         Assert.Equal(2, skipped.Counts.Exceptions);
         Assert.Equal(IssueTarget.Work, skipped.Exceptions[0].TargetType);

@@ -20,8 +20,9 @@ public interface IUnitOfWork
     ICorrectionAttemptRepository CorrectionAttempts { get; }
     IRepository<ReviewException> ReviewExceptions { get; }
     IArtifactRepository Artifacts { get; }
-    IRepository<AuditEntry> AuditLog { get; }
+    IAuditRepository AuditLog { get; }
 
     Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken ct);
+    Task<IUnitOfWorkTransaction> BeginReadSnapshotAsync(CancellationToken ct);
     Task SaveChangesAsync(CancellationToken ct);
 }
