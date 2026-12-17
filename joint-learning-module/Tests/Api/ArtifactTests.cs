@@ -125,7 +125,7 @@ public class ArtifactTests
         var doc = await api.Client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject()).Select(p => p.Value).ToList();
-        Assert.Equal(41, operations.Count);
+        Assert.Equal(42, operations.Count);
         Assert.Equal(operations.Count, operations.Select(o => o.GetProperty("operationId").GetString()).Distinct().Count());
         Assert.All(operations, o =>
         {

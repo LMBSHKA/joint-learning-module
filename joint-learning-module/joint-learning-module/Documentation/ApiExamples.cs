@@ -332,6 +332,17 @@ internal static class ApiExamples
                 PreviousUser = oleg, CurrentUser = mila, PreviousDueAt = acceptance.DueAt, DueAt = reassignment.DueAt
             }
         ]);
+        var notifications = new CycleNotifications(revised.Cycle,
+        [
+            new Notification(Id(36), due.AddDays(3), teacher, "openRework", "Открыта доработка.",
+                NotificationTarget.Cycle, null, null, null, null, null, null, null),
+            new Notification(Id(35), due.AddDays(2), vera, "completeReview", "Рецензия завершена с замечаниями.",
+                NotificationTarget.Entry, assigned.Id, orbit, null, null, card.ReviewVersion.Id, null, null),
+            new Notification(Id(31), due.AddHours(15), mila, "acceptRemark", "Вам поручено исправление по замечанию №1.",
+                NotificationTarget.Remark, assigned.Id, orbit, RemarkId, 1, null, null, acceptance.DueAt),
+            new Notification(Id(34), due.AddDays(-1), mila, "submitVersion", "Команда «Орбита» сдала версию 1.",
+                NotificationTarget.Entry, assigned.Id, orbit, null, null, card.ReviewVersion.Id, null, null)
+        ]);
         return new Dictionary<string, OperationExample>
         {
             ["getMe"] = new(new Me(teacher, [new CourseAccess(course, CourseRole.Teacher, [])])),
@@ -341,6 +352,7 @@ internal static class ApiExamples
             ["getCycle"] = new(started with { Entries = [ownEntry], Counts = new Counts(1) }),
             ["getCycleQueue"] = new(queue),
             ["getCycleHistory"] = new(history),
+            ["getCycleNotifications"] = new(notifications),
             ["getTeamOptions"] = new(new TeamOptions([vector, orbit],
                 [new(mila, orbit, true, null), new(oleg, orbit, true, null)],
                 [
@@ -426,7 +438,7 @@ internal static class ApiExamples
             "submitVersion" => "artifactId",
             "getArtifact" => "artifactId",
             "uploadArtifact" => "file",
-            "getSettings" or "getCycle" or "getCycleResult" => "cycleId",
+            "getSettings" or "getCycle" or "getCycleResult" or "getCycleNotifications" => "cycleId",
             _ => "body"
         };
         return new ApiError("VALIDATION_ERROR", "Проверьте значения полей.", "0HNC:0001")

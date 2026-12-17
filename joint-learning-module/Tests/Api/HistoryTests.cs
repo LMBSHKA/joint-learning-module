@@ -129,7 +129,7 @@ public class HistoryTests
             Assert.DoesNotContain($"\"{field}\"", json);
         var own = await HistoryAsync(api.SignIn("mila"), url);
         Assert.Null(Find(own, "extendDeadline").Reason);
-        Assert.Equal(extend.DueAt, Find(own, "extendDeadline").DueAt);
+        Assert.Equal(extended.Deadlines.ReworkDueAt, Find(own, "extendDeadline").DueAt);
         Assert.Equal(reason, Find(own, "excludeRemark").Reason);
         Assert.DoesNotContain(own.Items, i => i.Action is "editEntries" or "addException");
         var mila = await api.Client.GetStringAsync(url);

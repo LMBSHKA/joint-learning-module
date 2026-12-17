@@ -35,6 +35,12 @@ public sealed class CyclesController(ICycleQueries cycles, ICycleEvents events) 
     public Task<CycleHistory> History(Guid cycleId, [FromQuery] Guid? entryId, [FromQuery] Guid? remarkId,
         CancellationToken ct) => events.HistoryAsync(cycleId, entryId, remarkId, ct);
 
+    [HttpGet("{cycleId}/notifications", Name = "getCycleNotifications")]
+    [EndpointSummary("Получить входящие уведомления по циклу")]
+    [EndpointDescription("Возьмите cycleId из items[].cycle.id в getMyCycles. Преподаватель имеет доступ с черновика, участник — по своей работе с запуска, действующий рецензент — по назначенной работе после закрепления версии. После завершения и отмены чтение сохраняется при наличии прав. Входящие пересчитываются при каждом чтении. Собственные действия исключены. Порядок по убыванию createdAt и id. По target откройте обзор cycle, работу entry по entryId, замечание remark по remarkId или итог result.")]
+    public Task<CycleNotifications> Notifications(Guid cycleId, CancellationToken ct) =>
+        events.NotificationsAsync(cycleId, ct);
+
     [HttpGet("{cycleId}/result", Name = "getCycleResult")]
     [EndpointSummary("Получить сводку и итог цикла")]
     [EndpointDescription("Возьмите ID из обзора цикла. На этапе rework преподавателю доступна предварительная сводка с closedAt=null. После закрытия участники видят только доступные им работы, счётчики и исключения. counts.confirmed показывает число подтверждённых замечаний, counts.rejected — отклонённых, counts.open — незакрытых. В exceptions перечислены основания, команды и номера замечаний, в counts.exceptions — их число. Итог в cycle.state — completed, completedWithExceptions или cancelled. При отмене closedAt содержит время отмены, cancellationReason — общую причину. Незавершённая проверка закреплённой версии получит reviewState=cancelled. Для остальных итогов cancellationReason=null.")]
