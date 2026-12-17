@@ -19,10 +19,12 @@ internal sealed class ApiHost(WebApplication app, DirectoryInfo pdfDirectory) : 
     public HttpClient Client { get; } = new() { BaseAddress = new Uri(app.Urls.Single()) };
 
     public static async Task<ApiHost> StartAsync(string environment = "Development",
-        Action<WebApplication>? configure = null, TestDatabase? database = null)
+        Action<WebApplication>? configure = null, TestDatabase? database = null, bool? documentation = null)
     {
         var builder = Program.CreateBuilder(["--environment", environment, "--urls", "http://127.0.0.1:0"]);
         builder.Logging.ClearProviders();
+        if (documentation.HasValue)
+            builder.Configuration["Documentation:Enabled"] = documentation.Value.ToString();
         if (database != null)
         {
             builder.Services.RemoveAll<IDbContextOptionsConfiguration<ReviewDb>>();

@@ -76,6 +76,8 @@ internal static class ApiDocumentation
     {
         var json = context.ApplicationServices.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;
         document.Info.Title = "Рецензия и доработка";
+        // Use the browser's origin even when TLS terminates at the reverse proxy.
+        document.Servers = [new OpenApiServer { Url = "/" }];
         document.Info.Description = "В примерах показаны рецензия без замечаний и цикл с исправлением работы. " +
             "При выполнении замените условные ID, даты и версии значениями из ваших данных.";
         var schema = await context.GetOrCreateSchemaAsync(typeof(ApiError), cancellationToken: cancellationToken);

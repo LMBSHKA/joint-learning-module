@@ -1,0 +1,51 @@
+name: joint-learning
+
+services:
+  joint-learning-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: joint_learning
+      POSTGRES_PASSWORD: ${JOINT_LEARNING_POSTGRES_PASSWORD:?Set JOINT_LEARNING_POSTGRES_PASSWORD in .env}
+      JOINT_LEARNING_DB_PASSWORD: ${JOINT_LEARNING_DB_PASSWORD:?Set JOINT_LEARNING_DB_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/10-joint-learning.sql:ro
+    networks:
+      - database
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "joint_learning", "-d", "joint_learning"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  joint-learning-service:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      joint-learning-db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Review: Host=joint-learning-db;Database=joint_learning;Username=joint_learning
+      PGPASSWORD: ${JOINT_LEARNING_DB_PASSWORD:?Set JOINT_LEARNING_DB_PASSWORD in .env}
+      Database__ApplyMigrations: "true"
+      Documentation__Enabled: "${JOINT_LEARNING_DOCS_ENABLED:-true}"
+    ports:
+      - "127.0.0.1:${JOINT_LEARNING_PORT:-5017}:8080"
+    volumes:
+      - artifacts:/app/App_Data/artifacts
+    networks:
+      - database
+      - galacat
+
+networks:
+  database:
+    internal: true
+  galacat:
+    external: true
+    name: ${JOINT_LEARNING_NETWORK:-galacat_backend}
+
+volumes:
+  database:
+  artifacts:

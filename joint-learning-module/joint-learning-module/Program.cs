@@ -1,5 +1,6 @@
 using Data;
 using Data.Seeding;
+using Microsoft.EntityFrameworkCore;
 using Review.Api.DependencyInjection;
 using Review.Api.Errors;
 using Scalar.AspNetCore;
@@ -12,10 +13,16 @@ public static class Program
     {
         var builder = CreateBuilder(args);
         await using var app = Build(builder);
-        if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("SeedDemo"))
+        var migrate = app.Configuration.GetValue<bool>("Database:ApplyMigrations");
+        var seed = app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("SeedDemo");
+        if (migrate || seed)
         {
             await using var scope = app.Services.CreateAsyncScope();
-            await DemoData.SeedAsync(scope.ServiceProvider.GetRequiredService<ReviewDb>());
+            var db = scope.ServiceProvider.GetRequiredService<ReviewDb>();
+            if (migrate)
+                await db.Database.MigrateAsync();
+            if (seed)
+                await DemoData.SeedAsync(db);
         }
         await app.RunAsync();
     }
@@ -39,10 +46,14 @@ public static class Program
         app.UseExceptionHandler(handler => handler.Run(ApiErrors.HandleAsync));
         app.UseStatusCodePages(context => ApiErrors.WriteStatusAsync(context.HttpContext));
 
-        if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+        var showDocs = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing");
+        if (app.Configuration.GetValue("Documentation:Enabled", showDocs))
         {
-            app.MapOpenApi();
-            app.MapScalarApiReference(options => options.DisableDefaultFonts());
+            var prefix = app.Environment.IsProduction() ? "/joint-learning" : "";
+            var document = prefix + "/openapi/{documentName}.json";
+            app.MapOpenApi(document);
+            app.MapScalarApiReference(prefix + "/scalar", options =>
+                options.WithOpenApiRoutePattern(document).DisableDefaultFonts());
         }
 
         app.UseHttpsRedirection();

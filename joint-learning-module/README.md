@@ -1,5 +1,19 @@
 # Рецензия и доработка
 
+## Docker Compose в сети GalaCat
+
+Команды выполняются из корня репозитория, рядом с `docker-compose.yml`. Нужны Docker Compose v2 или новее и общая с Nginx сеть `galacat_backend`. Её создаёт основной Compose GalaCat. Если сеть называется иначе, укажите её имя в `JOINT_LEARNING_NETWORK`. Для отдельной локальной проверки можно создать сеть командой `docker network create galacat_backend`, если такой сети ещё нет.
+
+1. Создайте `.env` по образцу [.env.example](../.env.example). Задайте два разных случайных пароля для администратора PostgreSQL и роли приложения, например двумя вызовами `openssl rand -hex 32`. Храните файл только на сервере с правами владельца.
+2. Выполните `docker compose config --quiet`, затем `docker compose up -d --build`. Проверьте `docker compose ps` и `docker compose logs --tail=80 joint-learning-service`.
+3. Откройте [Scalar](http://127.0.0.1:5017/joint-learning/scalar/) и [OpenAPI](http://127.0.0.1:5017/joint-learning/openapi/v1.json) на хосте Docker. Для проверки с другого компьютера используйте Nginx или SSH-туннель. Порт хоста можно изменить в `JOINT_LEARNING_PORT`.
+
+Nginx должен быть подключён к той же сети и передавать на `http://joint-learning-service:8080` пути API `/api/v1/...`, документации `/joint-learning/scalar/` со всеми ресурсами и `/joint-learning/openapi/v1.json` без переименования. Расположите правила выше обработки неизвестных API, статики и SPA. Для PDF разрешите тело запроса до 21 МиБ с учётом multipart. После настройки прокси проверьте [документацию на GalaCat](https://galacat.xyz/joint-learning/scalar/).
+
+В Compose выбрана среда `Production`. Документация включена явно и доступна без авторизации по указанным путям. Чтобы скрыть её, задайте `JOINT_LEARNING_DOCS_ENABLED=false` и повторите `docker compose up -d`. Без настройки `Documentation:Enabled` приложение в Production скрывает документацию. Для запросов к данным нужны действующие пользователи, членство в курсе и сессии приложения. Пустая БД не содержит демонстрационных данных. Токены `demo:` отключены, автоматического входа через GalaCat нет.
+
+Сервис `joint-learning-db` доступен только в частной сети Compose. При первой инициализации тома `database` скрипт `docker/init.sql` создаёт владельца БД `joint_learning` без прав суперпользователя. Смена пароля в `.env` сама по себе не меняет пароль в существующей БД. API применяет миграции перед запуском при `Database__ApplyMigrations=true`. Файлы хранятся в томе `artifacts` по пути `/app/App_Data/artifacts`. Poppler установлен в образе. Перед обновлением сделайте согласованную копию БД и файлов. Команда `docker compose down` сохраняет тома, ключ `-v` удаляет данные.
+
 ## Локальный запуск из чистой копии
 
 Понадобятся SDK .NET 10, PostgreSQL 16 с клиентскими утилитами, Poppler с `pdftoppm` и PowerShell 7.4 или новее. Пример для Windows без Docker. Выполняйте команды в одной новой консоли из папки с `joint-learning-module.slnx`. Замените пути на свои. Выберите свободные порты 55432 и 5042 и закрытую папку вне репозитория.

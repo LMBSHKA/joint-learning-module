@@ -1,0 +1,12 @@
+**
+!joint-learning-module/Models/**/*.cs
+!joint-learning-module/Models/Models.csproj
+!joint-learning-module/Application/**/*.cs
+!joint-learning-module/Application/Application.csproj
+!joint-learning-module/Data/**/*.cs
+!joint-learning-module/Data/Data.csproj
+!joint-learning-module/joint-learning-module/**/*.cs
+!joint-learning-module/joint-learning-module/joint-learning-module.csproj
+**/bin/
+**/obj/
+**/App_Data/
