@@ -7,6 +7,8 @@ namespace Data;
 public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<LocalAccount> LocalAccounts => Set<LocalAccount>();
+    public DbSet<AuthSession> AuthSessions => Set<AuthSession>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseMembership> CourseMemberships => Set<CourseMembership>();
     public DbSet<Team> Teams => Set<Team>();
@@ -32,6 +34,17 @@ public sealed class ReviewDb(DbContextOptions<ReviewDb> options) : DbContext(opt
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>().HasIndex(x => x.Subject).IsUnique();
+
+        var accounts = model.Entity<LocalAccount>();
+        accounts.HasKey(x => x.UserId);
+        accounts.HasOne(x => x.User).WithOne().HasForeignKey<LocalAccount>(x => x.UserId);
+        accounts.Property(x => x.NormalizedEmail).HasMaxLength(254);
+        accounts.HasIndex(x => x.NormalizedEmail).IsUnique();
+
+        var sessions = model.Entity<AuthSession>();
+        sessions.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.UserId);
+        sessions.Property(x => x.RefreshHash).HasMaxLength(64);
+        sessions.HasIndex(x => x.RefreshHash).IsUnique();
 
         var courses = model.Entity<Course>();
         courses.Property(x => x.WorkingDays).HasColumnType("jsonb");

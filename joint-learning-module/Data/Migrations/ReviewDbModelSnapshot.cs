@@ -200,6 +200,41 @@ namespace Data.Migrations
                     b.ToTable("audit_log");
                 });
 
+            modelBuilder.Entity("Models.Entities.AuthSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("RefreshHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("refresh_hash");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RefreshHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("auth_sessions");
+                });
+
             modelBuilder.Entity("Models.Entities.CorrectionAttempt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -363,6 +398,31 @@ namespace Data.Migrations
                         .HasFilter("revoked_at IS NULL");
 
                     b.ToTable("course_memberships");
+                });
+
+            modelBuilder.Entity("Models.Entities.LocalAccount", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("normalized_email");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("NormalizedEmail")
+                        .IsUnique();
+
+                    b.ToTable("local_accounts");
                 });
 
             modelBuilder.Entity("Models.Entities.Remark", b =>
@@ -954,6 +1014,17 @@ namespace Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Models.Entities.AuthSession", b =>
+                {
+                    b.HasOne("Models.Entities.LocalAccount", "Account")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
             modelBuilder.Entity("Models.Entities.CorrectionAttempt", b =>
                 {
                     b.HasOne("Models.Entities.User", "Author")
@@ -1002,6 +1073,17 @@ namespace Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Models.Entities.LocalAccount", b =>
+                {
+                    b.HasOne("Models.Entities.User", "User")
+                        .WithOne()
+                        .HasForeignKey("Models.Entities.LocalAccount", "UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });
