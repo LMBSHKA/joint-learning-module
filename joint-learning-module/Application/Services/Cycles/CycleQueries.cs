@@ -1,5 +1,6 @@
 using Application.DTO.Cycles;
 using Application.Enums;
+using Application.Extensions;
 using Application.Interfaces.Persistence;
 using Application.Interfaces.Services;
 using Application.Mapping;
@@ -45,18 +46,43 @@ public sealed class CycleQueries(
 
     public async Task<Cycle> GetAsync(Guid cycleId, CancellationToken ct)
     {
-        var cycle = await unitOfWork.ReviewCycles.FindWithDetailsAsync(cycleId, ct)
-            ?? throw DomainException.NotFound();
-        var member = await access.RequireAsync(cycle.CourseId, ct);
+        var (cycle, member) = await RequireCycleAsync(cycleId, ct);
         var (overview, _) = await OverviewAsync(cycle, member, ct);
         return overview;
     }
 
+    public async Task<CycleQueue> QueueAsync(Guid cycleId, RemarkState? state, ReviewState? reviewState, Guid? teamId,
+        bool? overdue, CancellationToken ct)
+    {
+        var (cycle, member) = await RequireCycleAsync(cycleId, ct);
+        var entries = await unitOfWork.ReviewEntries.ListForQueueAsync(cycleId, ct);
+        var visible = await VisibleEntriesAsync(cycle, member, entries, ct);
+        var now = clock.GetUtcNow();
+        var queue = new List<QueueEntry>();
+        foreach (var (entry, summary) in visible)
+        {
+            if (!summary.AllowedActions.Contains(AllowedAction.ViewEntry) ||
+                teamId.HasValue && entry.TeamId != teamId ||
+                reviewState.HasValue && summary.ReviewState != reviewState)
+                continue;
+
+            var remarks = entry.ToRemarks(now);
+            if (state.HasValue || overdue.HasValue)
+            {
+                remarks = remarks.Where(r => (!state.HasValue || r.State == state) &&
+                    (!overdue.HasValue || r.IsOverdue == overdue)).ToArray();
+                if (remarks.Length == 0)
+                    continue;
+            }
+            var completion = entry.CurrentCompletion();
+            queue.Add(new QueueEntry(summary, completion?.CompletedAt, completion?.NoRemarks, remarks));
+        }
+        return new CycleQueue(cycle.ToRef(), cycle.ToDeadlines(), CycleRules.NextDueAt(cycle), queue.ToArray());
+    }
+
     public async Task<CycleResult> ResultAsync(Guid cycleId, CancellationToken ct)
     {
-        var cycle = await unitOfWork.ReviewCycles.FindWithDetailsAsync(cycleId, ct)
-            ?? throw DomainException.NotFound();
-        var member = await access.RequireAsync(cycle.CourseId, ct);
+        var (cycle, member) = await RequireCycleAsync(cycleId, ct);
         var (overview, entries) = await OverviewAsync(cycle, member, ct);
         if (!overview.AllowedActions.Contains(AllowedAction.ViewResult))
             throw DomainException.Blocked();
@@ -67,27 +93,41 @@ public sealed class CycleQueries(
             cycle.ClosedAt, reason, overview.AllowedActions.Where(a => a != AllowedAction.ViewResult).ToArray());
     }
 
-    private async Task<(Cycle Overview, List<ReviewEntry> Entries)> OverviewAsync(ReviewCycle cycle,
+    private async Task<(ReviewCycle Cycle, CourseMembership Member)> RequireCycleAsync(Guid cycleId, CancellationToken ct)
+    {
+        var cycle = await unitOfWork.ReviewCycles.FindWithDetailsAsync(cycleId, ct)
+            ?? throw DomainException.NotFound();
+        return (cycle, await access.RequireAsync(cycle.CourseId, ct));
+    }
+
+    private async Task<(Cycle Overview, ReviewEntry[] Entries)> OverviewAsync(ReviewCycle cycle,
         CourseMembership member, CancellationToken ct)
     {
-        var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycle.Id, ct);
+        var visible = await VisibleEntriesAsync(cycle, member, entries, ct);
+        var selected = visible.Select(item => item.Entry).ToArray();
+        var summaries = visible.Select(item => item.Summary).ToArray();
+        var overview = await views.OverviewAsync(cycle, summaries, member, selected.ToCounts(), ct);
+        return (overview, selected);
+    }
+
+    private async Task<List<(ReviewEntry Entry, EntrySummary Summary)>> VisibleEntriesAsync(ReviewCycle cycle,
+        CourseMembership member, ReviewEntry[] entries, CancellationToken ct)
+    {
+        var roster = await directory.LoadAsync(cycle.CourseId, ct);
         var ready = cycle.State is CycleState.Submission or CycleState.Rework && member.Role == CourseRole.Student
             ? await unitOfWork.Artifacts.ReadyEntryIdsAsync(cycle.Id, member.UserId, ct)
             : [];
-        var visible = new List<EntrySummary>();
-        var visibleEntries = new List<ReviewEntry>();
+        var visible = new List<(ReviewEntry, EntrySummary)>();
         foreach (var entry in entries)
         {
             var roles = CycleRules.Roles(cycle, entry, member, roster);
             if (roles.Length == 0)
                 continue;
-            visibleEntries.Add(entry);
-            visible.Add(views.Summary(entry, roster, roles, cycle, ready.Contains(entry.Id)));
+            visible.Add((entry, views.Summary(entry, roster, roles, cycle, ready.Contains(entry.Id))));
         }
         if (visible.Count == 0 && member.Role != CourseRole.Teacher)
             throw DomainException.NotFound();
-        var overview = await views.OverviewAsync(cycle, visible.ToArray(), member, visibleEntries.ToCounts(), ct);
-        return (overview, visibleEntries);
+        return visible;
     }
 }

@@ -314,6 +314,12 @@ internal static class ApiExamples
         var cancelledAt = due.AddDays(6);
         var excluded = new CycleException(IssueTarget.Remark, open.RemarkId, orbit, cancellation.Reason,
             cancelledAt, open.EntryId, open.Number);
+        var queue = new CycleQueue(revised.Cycle, deadlines, rework.NextDueAt,
+        [
+            new QueueEntry(rework.Entries[1], due.AddDays(1), true, []),
+            new QueueEntry(rework.Entries[0] with { Version = 5, ReviewState = ReviewState.Completed, RemarkCount = 1 },
+                due.AddDays(2), false, [accepted.Remark with { IsOverdue = true }])
+        ]);
         return new Dictionary<string, OperationExample>
         {
             ["getMe"] = new(new Me(teacher, [new CourseAccess(course, CourseRole.Teacher, [])])),
@@ -321,6 +327,7 @@ internal static class ApiExamples
                 "Анализ ответов и выводы команды", [vector, orbit], null, [AllowedAction.CreateCycle])),
             ["getMyCycles"] = new(new MyCycles(course, [], [assignment])),
             ["getCycle"] = new(started with { Entries = [ownEntry], Counts = new Counts(1) }),
+            ["getCycleQueue"] = new(queue),
             ["getTeamOptions"] = new(new TeamOptions([vector, orbit],
                 [new(mila, orbit, true, null), new(oleg, orbit, true, null)],
                 [
@@ -384,6 +391,7 @@ internal static class ApiExamples
             "addException" or "cancelCycle" => "reason",
             "closeWithExceptions" => "exceptions[0].reason",
             "getAssignment" => "assignmentId",
+            "getCycleQueue" => "state",
             "getMyCycles" or "getTeamOptions" => "courseId",
             "checkReadiness" => "action",
             "startCycle" or "openReview" or "completeReview" or "openRework" or "closeCycle" => "expectedVersion",

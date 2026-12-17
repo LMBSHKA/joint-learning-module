@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(39, operations.Count);
+        Assert.Equal(40, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -44,6 +44,16 @@ public class ApiExamplesTests
         Assert.Equal(CycleState.Draft, created.Cycle.State);
         Assert.Equal(CycleState.Submission, started.State);
         Assert.Equal(2, started.Entries.Length);
+        var queueOperation = operations["getCycleQueue"];
+        var queue = Response(queueOperation, "200").GetProperty("example").Deserialize<CycleQueue>(Workflow.Json)!;
+        var overdue = Assert.Single(queue.Entries.SelectMany(item => item.Remarks));
+        Assert.Equal(RemarkState.Accepted, overdue.State);
+        Assert.True(overdue.IsOverdue);
+        Assert.True(overdue.DueAt < queue.NextDueAt);
+        Assert.Empty(Assert.Single(queue.Entries, item => item.NoRemarks == true).Remarks);
+        var filters = queueOperation.GetProperty("parameters").EnumerateArray()
+            .Where(p => p.GetProperty("in").GetString() == "query").Select(p => p.GetProperty("name").GetString());
+        Assert.Equal(["overdue", "reviewState", "state", "teamId"], filters.Order());
         var skipped = Response(operations["addException"], "200").GetProperty("example").Deserialize<Readiness>(Workflow.Json)!;
         Assert.Equal(2, skipped.Counts.Exceptions);
         Assert.Equal(IssueTarget.Work, skipped.Exceptions[0].TargetType);

@@ -15,11 +15,14 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
             .Include(e => e.Assignments.Where(a => a.EndedAt == null || a.Completion != null)).ThenInclude(a => a.Completion)
             .OrderBy(e => e.Team.Name).ThenBy(e => e.Id);
 
-    private IQueryable<ReviewEntry> WithDetails =>
+    private IQueryable<ReviewEntry> WithRemarkSummaries =>
         WithReviewers
             .Include(e => e.Remarks).ThenInclude(r => r.Criterion)
+            .Include(e => e.Remarks).ThenInclude(r => r.Task).ThenInclude(t => t!.Assignee);
+
+    private IQueryable<ReviewEntry> WithDetails =>
+        WithRemarkSummaries
             .Include(e => e.Remarks).ThenInclude(r => r.Author)
-            .Include(e => e.Remarks).ThenInclude(r => r.Task).ThenInclude(t => t!.Assignee)
             .Include(e => e.Cycle).ThenInclude(c => c.Course)
             .Include(e => e.Cycle).ThenInclude(c => c.Assignment)
             .Include(e => e.Versions).ThenInclude(v => v.Author);
@@ -56,6 +59,9 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
 
     public Task<ReviewEntry[]> ListForCycleAsync(Guid cycleId, CancellationToken ct) =>
         WithReviewers.Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
+
+    public Task<ReviewEntry[]> ListForQueueAsync(Guid cycleId, CancellationToken ct) =>
+        WithRemarkSummaries.Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
 
     public Task<ReviewEntry[]> ListForUpdateAsync(Guid cycleId, CancellationToken ct) =>
         WithReviewers.AsTracking().Where(e => e.CycleId == cycleId).ToArrayAsync(ct);

@@ -1,8 +1,10 @@
 using Application.DTO.Cycles;
+using Application.Enums;
 using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Models.Enums;
 
 namespace Review.Api.Controllers;
 
@@ -19,6 +21,13 @@ public sealed class CyclesController(ICycleQueries cycles) : ControllerBase
     [EndpointSummary("Обзор цикла")]
     [EndpointDescription("Возьмите ID из items[].cycle.id. Для преподавателя доступны все работы и история продлений в extensions, для студента после запуска — работы своей команды и назначенные проверки. Поле nextDueAt показывает актуальный срок текущего этапа.")]
     public Task<Cycle> Get(Guid cycleId, CancellationToken ct) => cycles.GetAsync(cycleId, ct);
+
+    [HttpGet("{cycleId}/queue", Name = "getCycleQueue")]
+    [EndpointSummary("Получить очередь работ и замечаний")]
+    [EndpointDescription("Возьмите cycleId из items[].cycle.id в getMyCycles. Преподаватель видит все работы с черновика, участник — работу своей команды с запуска цикла, действующий рецензент — назначенную работу после закрепления версии. После завершения или отмены чтение доступно при сохранении прав. Фильтры teamId и reviewState выбирают команду авторов и состояние рецензии. noRemarks=true означает явное завершение без замечаний. До завершения noRemarks=null. Фильтры state и overdue отбирают замечания, сохраняя их номера, и скрывают работы без совпадений. При state=accepted и overdue=true истёк срок исполнителя dueAt. Срок этапа указан отдельно в nextDueAt. Для карточки замечания возьмите remarks[].id.")]
+    public Task<CycleQueue> Queue(Guid cycleId, [FromQuery] RemarkState? state, [FromQuery] ReviewState? reviewState,
+        [FromQuery] Guid? teamId, [FromQuery] bool? overdue, CancellationToken ct) =>
+        cycles.QueueAsync(cycleId, state, reviewState, teamId, overdue, ct);
 
     [HttpGet("{cycleId}/result", Name = "getCycleResult")]
     [EndpointSummary("Получить сводку и итог цикла")]
