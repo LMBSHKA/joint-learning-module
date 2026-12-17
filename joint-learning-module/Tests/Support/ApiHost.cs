@@ -23,6 +23,7 @@ internal sealed class ApiHost(WebApplication app, DirectoryInfo pdfDirectory) : 
     {
         var builder = Program.CreateBuilder(["--environment", environment, "--urls", "http://127.0.0.1:0"]);
         builder.Logging.ClearProviders();
+        builder.Configuration["Auth:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         if (documentation.HasValue)
             builder.Configuration["Documentation:Enabled"] = documentation.Value.ToString();
         if (database != null)

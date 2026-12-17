@@ -1,7 +1,12 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Models.Entities;
 using Review.Api.Authentication;
 using Review.Api.Documentation;
 using Review.Api.Errors;
@@ -11,8 +16,29 @@ namespace Review.Api.DependencyInjection;
 
 internal static class ApiServiceCollectionExtensions
 {
-    internal static IServiceCollection AddReviewApi(this IServiceCollection services)
+    internal static IServiceCollection AddReviewApi(this IServiceCollection services, IHostEnvironment environment)
     {
+        services.AddOptions<SigningSettings>().BindConfiguration("Auth")
+            .PostConfigure(settings =>
+            {
+                if (environment.IsDevelopment() && settings.SigningKey.Length == 0)
+                    settings.SigningKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            })
+            .Validate(settings => settings.IsValid(), "Auth:SigningKey must contain a random 32-byte Base64 key.")
+            .ValidateOnStart();
+        services.Configure<PasswordHasherOptions>(options => options.IterationCount = 220_000);
+        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddSingleton<ICredentialProtection, CredentialProtection>();
+        services.AddSingleton<IAccessTokens, AccessTokens>();
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddFixedWindowLimiter("auth", limiter =>
+            {
+                limiter.PermitLimit = 120;
+                limiter.Window = TimeSpan.FromMinutes(1);
+            });
+        });
         services.AddAuthentication("Bearer")
             .AddScheme<AuthenticationSchemeOptions, SessionHandler>("Bearer", _ => { });
         services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));

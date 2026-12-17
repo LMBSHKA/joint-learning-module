@@ -34,7 +34,8 @@ internal static class ApiErrors
             context.Response.StatusCode = error.Code switch
             {
                 "VALIDATION_ERROR" => 400,
-                "SESSION_EXPIRED" => 401,
+                "SESSION_EXPIRED" or "INVALID_CREDENTIALS" => 401,
+                "RATE_LIMITED" => 429,
                 "FORBIDDEN" => 403,
                 "NOT_FOUND" => 404,
                 "FILE_TOO_LARGE" => 413,
@@ -59,6 +60,7 @@ internal static class ApiErrors
             405 => ("METHOD_NOT_ALLOWED", "Метод не поддерживается."),
             413 => ("FILE_TOO_LARGE", "Превышен размер файла."),
             415 => ("UNSUPPORTED_FILE_TYPE", "Формат данных не поддерживается."),
+            429 => ("RATE_LIMITED", "Слишком много попыток. Повторите позже."),
             _ => ("TEMPORARY_FAILURE", "Повторите запрос позже.")
         };
         return context.Response.WriteAsJsonAsync(new ApiError(code, message, context.TraceIdentifier));

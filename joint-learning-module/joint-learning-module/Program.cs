@@ -36,7 +36,7 @@ public static class Program
         });
 
         builder.Services.AddReviewModule(builder.Configuration, builder.Environment.ContentRootPath);
-        builder.Services.AddReviewApi();
+        builder.Services.AddReviewApi(builder.Environment);
         return builder;
     }
 
@@ -69,6 +69,7 @@ public static class Program
         }
 
         app.UseHttpsRedirection();
+        app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();

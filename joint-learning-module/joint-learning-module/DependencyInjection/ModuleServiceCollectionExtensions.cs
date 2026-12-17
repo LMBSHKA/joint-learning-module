@@ -1,8 +1,10 @@
 using Application.Interfaces.Persistence;
+using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
 using Application.Interfaces.Storage;
 using Application.Services.Artifacts;
 using Application.Services.Audit;
+using Application.Services.Auth;
 using Application.Services.Courses;
 using Application.Services.Cycles;
 using Application.Services.Entries;
@@ -10,6 +12,7 @@ using Application.Services.Remarks;
 using Application.Services.Teams;
 using Data;
 using Data.Persistence;
+using Data.Repositories;
 using Data.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +25,8 @@ internal static class ModuleServiceCollectionExtensions
     {
         services.AddDbContext<ReviewDb>(options => options.UseNpgsql(configuration.GetConnectionString("Review")));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IAccountRepository, AccountRepository>();
+        services.AddScoped<IAuthService, AuthService>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IPdfStore>(new PdfStore(Path.Combine(contentRootPath, "App_Data", "artifacts")));
 
