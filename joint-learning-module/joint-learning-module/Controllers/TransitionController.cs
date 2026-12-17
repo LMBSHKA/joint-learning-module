@@ -12,7 +12,7 @@ public sealed class TransitionController(ITransitionService transitions, IReview
 {
     [HttpGet("readiness", Name = "checkReadiness")]
     [EndpointSummary("Проверить готовность к переходу")]
-    [EndpointDescription("Преподаватель. Укажите ID цикла и action=start, openReview, openRework или close. Для openReview и close проверяются доступность и целостность сданных PDF. В blockers вернутся причины и ID объектов, в exceptions — оформленные исключения. При действии addException можно отдельно обосновать MISSING_WORK или MISSING_REVIEW. Данные не меняются.")]
+    [EndpointDescription("Преподаватель. Укажите ID цикла и action=start, openReview, openRework, close или closeWithExceptions. Для открытия рецензирования и обоих способов закрытия проверяются сданные PDF. В blockers вернутся причины и ID объектов, в exceptions — оформленные исключения. Для закрытия в openRemarks перечислены незавершённые замечания с командой, номером и версией. Проверка ничего не меняет.")]
     public Task<Readiness> Check(Guid cycleId, [FromQuery, BindRequired] Transition action, CancellationToken ct) =>
         transitions.CheckAsync(cycleId, action, ct);
 
@@ -45,4 +45,10 @@ public sealed class TransitionController(ITransitionService transitions, IReview
     [EndpointDescription("Преподаватель на этапе rework. Передайте expectedVersion из cycle.version проверки готовности close. Сервер повторно проверит работы, рецензии и замечания. При 409 ищите EXCEPTIONS_EXIST для цикла с исключениями, FILE_NOT_READY для недоступного PDF или OPEN_REMARK для незакрытого замечания.")]
     public Task<Cycle> Close(Guid cycleId, CloseInput input, CancellationToken ct) =>
         transitions.CloseAsync(cycleId, input, ct);
+
+    [HttpPost("close-with-exceptions", Name = "closeWithExceptions")]
+    [EndpointSummary("Завершить цикл с исключениями")]
+    [EndpointDescription("Преподаватель на этапе rework. Проверьте readiness?action=closeWithExceptions. В expectedVersion передайте cycle.version. Для каждого элемента openRemarks добавьте в exceptions его remarkId, version в expectedVersion и отдельную причину в reason. Если остались только оформленные пропуски, передайте пустой массив. При отсутствии исключений используйте close. При конфликте перечитайте готовность. Все изменения сохраняются вместе.")]
+    public Task<Cycle> CloseWithExceptions(Guid cycleId, CloseWithExceptionsInput input, CancellationToken ct) =>
+        transitions.CloseWithExceptionsAsync(cycleId, input, ct);
 }

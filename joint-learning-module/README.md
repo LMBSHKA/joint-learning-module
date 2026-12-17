@@ -68,6 +68,14 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 В `exceptions` проверки готовности и сводки видны оба основания. `counts.exceptions` учитывает каждый пропуск отдельно. Счётчики `submitted` и `reviewsCompleted` включают только реальные сдачи и завершения. Обычное закрытие цикла с исключениями блокируется с кодом `EXCEPTIONS_EXIST`.
 
+### Завершение с исключениями
+
+Если проверка `readiness?action=close` предлагает `closeWithExceptions`, от имени преподавателя вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=closeWithExceptions`. На этапе доработки проверьте `canProceed`, прежние исключения в `exceptions` и список `openRemarks`. Для каждого замечания указаны команда, номер в работе, формулировка, состояние и версия. Отсутствующий или повреждённый закреплённый PDF блокирует оба способа закрытия.
+
+Для `POST /api/v1/cycles/{cycleId}/close-with-exceptions` передайте `cycle.version` в `expectedVersion`. Соберите массив `exceptions` только по `openRemarks`. Для каждого замечания один раз передайте `remarkId`, его `version` в `expectedVersion` и отдельное основание в `reason`. Если оформлены только прежние пропуски, передайте пустой массив. При конфликте версии перечитайте готовность и проверьте основания. Если исключений нет, используйте обычное закрытие.
+
+После сохранения `state` равно `completedWithExceptions`. Открытые замечания переходят в `excluded`, их задачи прекращаются. В `GET /api/v1/cycles/{cycleId}/result` доступны основания с `entryId`, командой и `remarkNumber` для замечаний. Счётчик `counts.exceptions` объединяет пропуски и исключённые замечания. Подтверждения и отклонения считаются отдельно. Права чтения и история попыток сохраняются.
+
 ### Продление срока этапа
 
 Преподаватель может продлить текущий этап `submission`, `review` или `rework`, даже если его срок уже истёк. В `GET /api/v1/cycles/{cycleId}` проверьте `state` и `nextDueAt`. Для `POST /api/v1/cycles/{cycleId}/extensions` передайте `version` обзора в `expectedVersion`, основание в `reason` и новый срок с часовым смещением в `dueAt`. Дата должна быть в будущем и строго позже прежней. Сдача заканчивается раньше рецензирования, рецензирование — раньше доработки.

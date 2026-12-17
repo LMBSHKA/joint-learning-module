@@ -57,7 +57,7 @@ internal sealed class ReviewEntryRepository(ReviewDb db) : Repository<ReviewEntr
     public Task<ReviewEntry[]> ListForCycleAsync(Guid cycleId, CancellationToken ct) =>
         WithReviewers.Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
 
-    public Task<ReviewEntry[]> ListForPinningAsync(Guid cycleId, CancellationToken ct) =>
+    public Task<ReviewEntry[]> ListForUpdateAsync(Guid cycleId, CancellationToken ct) =>
         WithReviewers.AsTracking().Where(e => e.CycleId == cycleId).ToArrayAsync(ct);
 
     public Task<ReviewEntry[]> ListForCourseAsync(Guid courseId, CancellationToken ct) =>

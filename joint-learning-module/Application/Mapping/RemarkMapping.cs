@@ -39,11 +39,12 @@ internal static class RemarkMapping
     }
 
     internal static RemarkSummary[] ToRemarks(this ReviewEntry entry, DateTimeOffset now) =>
-        entry.Remarks.OrderBy(r => r.PublishedAt).ThenBy(r => r.Id)
-            .Select((r, index) =>
+        entry.NumberedRemarks()
+            .Select(item =>
             {
+                var (r, number) = item;
                 var task = r.Task;
-                return new RemarkSummary(r.Id, index + 1, r.State,
+                return new RemarkSummary(r.Id, number, r.State,
                     new Criterion(r.CriterionId, r.Criterion.Position, r.Criterion.Title, r.Criterion.Description),
                     r.Problem, task?.ToAssignee(), task?.DueAt, r.IsOverdue(now), r.HasActiveTask());
             }).ToArray();

@@ -10,4 +10,5 @@ public interface ITransitionService
     Task<Cycle> OpenReviewAsync(Guid cycleId, OpenReviewInput input, CancellationToken ct);
     Task<Cycle> OpenReworkAsync(Guid cycleId, OpenReworkInput input, CancellationToken ct);
     Task<Cycle> CloseAsync(Guid cycleId, CloseInput input, CancellationToken ct);
+    Task<Cycle> CloseWithExceptionsAsync(Guid cycleId, CloseWithExceptionsInput input, CancellationToken ct);
 }

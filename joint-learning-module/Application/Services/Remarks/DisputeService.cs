@@ -20,7 +20,7 @@ public sealed class DisputeService(
     public async Task<RemarkCard> DisputeAsync(Guid remarkId, DisputeInput input, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
-        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
+        await unitOfWork.ReviewCycles.LockForRemarkAsync(remarkId, ct);
         var (entry, remark, _, _) = await access.RequireDecisionAsync(remarkId, AllowedAction.DisputeRemark,
             input.ExpectedVersion, ct);
         if (!InputText.IsValid(input.Reason, 2000))
@@ -37,6 +37,8 @@ public sealed class DisputeService(
 
     public async Task<RemarkCard> ResolveAsync(Guid remarkId, ResolveInput input, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockForRemarkAsync(remarkId, ct);
         var context = await access.RequireDecisionAsync(remarkId, AllowedAction.ResolveDispute, input.ExpectedVersion, ct);
         if (!InputText.IsValid(input.Reason, 2000))
             throw DomainException.Invalid(new() { ["reason"] = ["Обоснуйте решение в пределах 2000 символов."] });
@@ -62,6 +64,7 @@ public sealed class DisputeService(
                 remark.Task?.DueAt), reason: input.Reason.Trim(), fromState: "disputed",
             toState: input.Decision == DisputeDecision.Accept ? "accepted" : "rejected");
         await RemarkDecision.SaveAsync(unitOfWork, remarkId, input.ExpectedVersion, ct);
+        await transaction.CommitAsync(ct);
         return await remarks.GetAsync(remarkId, ct);
     }
 }

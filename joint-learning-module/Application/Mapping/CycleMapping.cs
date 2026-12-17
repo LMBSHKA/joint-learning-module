@@ -30,11 +30,22 @@ internal static class CycleMapping
             entries.Sum(e => e.Remarks.Count(r => r.State == RemarkState.Rejected)),
             entries.Sum(e => e.Exceptions.Count));
 
-    internal static CycleException[] ToExceptions(this IEnumerable<ReviewEntry> entries) =>
-        entries.SelectMany(entry => entry.Exceptions, (entry, item) => (entry, item))
+    internal static OpenRemark[] ToOpenRemarks(this IEnumerable<ReviewEntry> entries) =>
+        entries.SelectMany(entry => entry.NumberedRemarks().Where(item => item.Remark.IsOpen())
+            .Select(item => new OpenRemark(item.Remark.Id, item.Remark.Version, entry.Id,
+                new TeamInfo(entry.TeamId, entry.Team.Name), item.Number, item.Remark.State, item.Remark.Problem)))
+            .ToArray();
+
+    internal static CycleException[] ToExceptions(this IReadOnlyCollection<ReviewEntry> entries)
+    {
+        var numbers = entries.Where(e => e.HasException(IssueTarget.Remark))
+            .SelectMany(e => e.NumberedRemarks()).ToDictionary(item => item.Remark.Id, item => item.Number);
+        return entries.SelectMany(entry => entry.Exceptions, (entry, item) => (entry, item))
             .OrderBy(e => e.item.CreatedAt).ThenBy(e => e.item.Id)
             .Select(e => new CycleException(e.item.TargetType, e.item.TargetId,
-                new TeamInfo(e.entry.TeamId, e.entry.Team.Name), e.item.Reason, e.item.CreatedAt)).ToArray();
+                new TeamInfo(e.entry.TeamId, e.entry.Team.Name), e.item.Reason, e.item.CreatedAt, e.entry.Id,
+                e.item.RemarkId is Guid id ? numbers[id] : null)).ToArray();
+    }
 
     internal static Cycle ToOverview(this ReviewCycle cycle, EntrySummary[] entries, CourseMembership member, Counts counts,
         DeadlineExtension[] extensions, DateTimeOffset now) =>

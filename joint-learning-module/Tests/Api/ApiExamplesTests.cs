@@ -16,7 +16,7 @@ public class ApiExamplesTests
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(37, operations.Count);
+        Assert.Equal(38, operations.Count);
         foreach (var (name, operation) in operations)
         {
             var responses = operation.GetProperty("responses");
@@ -49,6 +49,13 @@ public class ApiExamplesTests
         Assert.Equal(IssueTarget.Work, skipped.Exceptions[0].TargetType);
         Assert.Equal(IssueTarget.Review, skipped.Exceptions[1].TargetType);
         Assert.Equal(skipped.Exceptions[0].TargetId, skipped.Exceptions[1].TargetId);
+        var preview = Response(operations["checkReadiness"], "200").GetProperty("example").Deserialize<Readiness>(Workflow.Json)!;
+        Assert.Equal(1, Assert.Single(preview.OpenRemarks).Number);
+        var exceptional = Response(operations["closeWithExceptions"], "200").GetProperty("example").Deserialize<Cycle>(Workflow.Json)!;
+        Assert.Equal(CycleState.CompletedWithExceptions, exceptional.State);
+        Assert.Equal(1, exceptional.Counts.Exceptions);
+        Assert.True(Response(operations["closeWithExceptions"], "400").GetProperty("example")
+            .GetProperty("errors").TryGetProperty("exceptions[0].reason", out _));
         var extended = Response(operations["extendDeadline"], "200").GetProperty("example").Deserialize<Cycle>(Workflow.Json)!;
         var extension = Assert.Single(extended.Extensions);
         Assert.Equal(CycleState.Review, extension.Stage);

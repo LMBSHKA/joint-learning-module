@@ -59,14 +59,15 @@ internal static class ApiDocumentation
         }
         if ((type == typeof(ReturnAttemptInput) || type == typeof(DisputeInput) ||
             type == typeof(ResolveInput) || type == typeof(ReassignInput) || type == typeof(WithdrawInput) ||
-            type == typeof(ReplacementInput) || type == typeof(ExtendDeadlineInput) || type == typeof(AddExceptionInput))
+            type == typeof(ReplacementInput) || type == typeof(ExtendDeadlineInput) || type == typeof(AddExceptionInput) ||
+            type == typeof(RemarkExceptionInput))
             && schema.Properties?["reason"] is OpenApiSchema reasonText)
         {
             reasonText.MinLength = 1;
             reasonText.MaxLength = 2000;
         }
         if (context.JsonPropertyInfo?.Name == "expectedVersion")
-            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода, исключения или продления срока — версию цикла, для действий с замечанием — version его карточки. При конфликте перечитайте объект.";
+            schema.Description = "Для замены назначения, сдачи, публикации замечания и завершения рецензии используйте entry.version, для перехода, пропуска или продления срока — версию цикла. Для действий с замечанием и в exceptions[] используйте версию самого замечания. При конфликте перечитайте объект.";
         return Task.CompletedTask;
     }
 
@@ -236,6 +237,13 @@ internal static class ApiDocumentation
                 {
                     Message = "Устраните препятствия для перехода.",
                     Blockers = issues.ToArray()
+                });
+                break;
+            case "closeWithExceptions":
+                Add("409", stale with { Message = "Обновите данные цикла и замечаний." }, blocked with
+                {
+                    Message = "Устраните препятствия для перехода.",
+                    Blockers = [new Issue("NO_EXCEPTIONS", "Исключений нет. Завершите цикл обычным способом.", null)]
                 });
                 break;
             case "getCycleResult":

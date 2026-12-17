@@ -5,7 +5,7 @@ namespace Application.Interfaces.Repositories;
 public interface IReviewCycleRepository : IRepository<ReviewCycle>
 {
     Task LockAsync(Guid cycleId, CancellationToken ct);
-    Task LockAssignmentsAsync(Guid remarkId, CancellationToken ct);
+    Task LockForRemarkAsync(Guid remarkId, CancellationToken ct);
     Task LockForEntryAsync(Guid entryId, CancellationToken ct);
     Task<AuditEntry[]> ListExtensionsAsync(Guid cycleId, CancellationToken ct);
     Task<ReviewCycle?> FindWithDetailsAsync(Guid cycleId, CancellationToken ct);

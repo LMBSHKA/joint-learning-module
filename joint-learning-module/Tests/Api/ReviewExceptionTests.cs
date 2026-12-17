@@ -111,6 +111,23 @@ public class ReviewExceptionTests
         Assert.Equal(vector.Id, (await db.WorkVersions.SingleAsync()).ReviewEntryId);
         Assert.Equal(vector.Id, (await db.ReviewCompletions.SingleAsync()).ReviewEntryId);
         Assert.Equal(CycleState.Rework, (await db.ReviewCycles.SingleAsync()).State);
+        api.SignIn("teacher");
+        Assert.Equal([AllowedAction.CloseWithExceptions], close.AllowedActions);
+        var preview = await (await teacher.GetAsync($"{path}/readiness?action=closeWithExceptions")).ReadAsync<Readiness>();
+        Assert.True(preview.CanProceed);
+        Assert.Equal(result.Exceptions, preview.Exceptions);
+        Assert.Empty(preview.OpenRemarks);
+        var input = new CloseWithExceptionsInput(preview.Cycle.Version, []);
+        var closed = await (await teacher.PostAsJsonAsync($"{path}/close-with-exceptions", input)).ReadAsync<Cycle>();
+        Assert.Equal(CycleState.CompletedWithExceptions, closed.State);
+        Assert.Equal(totals, closed.Counts);
+        var own = await (await api.SignIn("mila").GetAsync($"{path}/result")).ReadAsync<CycleResult>();
+        Assert.Equal(result.Exceptions, own.Exceptions);
+        Assert.Equal(2, own.Counts.Exceptions);
+        var unrelated = await (await api.SignIn("ivan").GetAsync($"{path}/result")).ReadAsync<CycleResult>();
+        Assert.Empty(unrelated.Exceptions);
+        Assert.Equal(0, unrelated.Counts.Exceptions);
+        Assert.Equal(2, await db.ReviewExceptions.CountAsync());
     }
 
     [Fact]

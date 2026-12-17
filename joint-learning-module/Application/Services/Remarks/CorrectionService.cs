@@ -22,6 +22,8 @@ public sealed class CorrectionService(
 {
     public async Task<SubmittedAttempt> SubmitAsync(Guid remarkId, SubmitAttemptInput input, Guid key, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockForRemarkAsync(remarkId, ct);
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
         var actorId = access.Current.Id;
         if (!AttemptRules.IsAssignee(context, actorId))
@@ -63,9 +65,11 @@ public sealed class CorrectionService(
         try
         {
             await unitOfWork.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
         }
         catch (Exception error) when (error is PersistenceException or DomainException { Code: "VERSION_CONFLICT" })
         {
+            await transaction.RollbackAsync(ct);
             if (await PreviousAsync(remarkId, key, input, ct) is { } winner)
                 return winner;
             var current = await unitOfWork.Remarks.GetByIdAsync(remarkId, ct);
@@ -89,7 +93,7 @@ public sealed class CorrectionService(
         CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
-        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
+        await unitOfWork.ReviewCycles.LockForRemarkAsync(remarkId, ct);
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
         var remark = context.Remark;
         var attempt = remark.Attempts.SingleOrDefault(a => a.Id == attemptId) ?? throw DomainException.NotFound();

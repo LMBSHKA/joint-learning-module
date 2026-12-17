@@ -106,7 +106,7 @@ public sealed class RemarkService(
     public async Task<RemarkCard> ClarifyAsync(Guid remarkId, ClarificationInput input, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
-        await unitOfWork.ReviewCycles.LockAssignmentsAsync(remarkId, ct);
+        await unitOfWork.ReviewCycles.LockForRemarkAsync(remarkId, ct);
         var context = await remarkAccess.RequireVisibleAsync(remarkId, forUpdate: true, ct);
         var remark = context.Remark;
         var cycle = context.Entry.Cycle;
@@ -130,6 +130,8 @@ public sealed class RemarkService(
 
     public async Task<RemarkCard> WithdrawAsync(Guid remarkId, WithdrawInput input, CancellationToken ct)
     {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        await unitOfWork.ReviewCycles.LockForRemarkAsync(remarkId, ct);
         var (entry, remark, _, _) = await remarkAccess.RequireDecisionAsync(remarkId, AllowedAction.WithdrawRemark,
             input.ExpectedVersion, ct);
         if (!InputText.IsValid(input.Reason, 2000))
@@ -141,6 +143,7 @@ public sealed class RemarkService(
             new WithdrawalEvent(remark.Version, teacher.DisplayName, remark.Task!.Id),
             reason: input.Reason.Trim(), fromState: "accepted", toState: "rejected");
         await RemarkDecision.SaveAsync(unitOfWork, remarkId, input.ExpectedVersion, ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(remarkId, ct);
     }
 

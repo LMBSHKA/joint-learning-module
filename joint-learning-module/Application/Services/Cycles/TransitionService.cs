@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Application.DTO.Cycles;
 using Application.Enums;
 using Application.Exceptions;
@@ -7,6 +8,8 @@ using Application.Interfaces.Services;
 using Application.Interfaces.Storage;
 using Application.Mapping;
 using Application.Rules;
+using Application.Validation;
+using Models.Entities;
 using Models.Enums;
 using Models.Exceptions;
 
@@ -34,17 +37,26 @@ public sealed class TransitionService(
                 AllowedAction.Start),
             Transition.OpenReview => (await ReviewReadiness.InspectAsync(cycle, entries, roster, store, ct),
                 AllowedAction.OpenReview),
-            Transition.OpenRework or Transition.Close =>
+            Transition.OpenRework or Transition.Close or Transition.CloseWithExceptions =>
                 (await CompletionReadiness.InspectAsync(cycle, entries, action, store, ct),
-                    action == Transition.OpenRework ? AllowedAction.OpenRework : AllowedAction.Close),
+                    action switch
+                    {
+                        Transition.OpenRework => AllowedAction.OpenRework,
+                        Transition.CloseWithExceptions => AllowedAction.CloseWithExceptions,
+                        _ => AllowedAction.Close
+                    }),
             _ => throw DomainException.Invalid(new() { ["action"] = ["Укажите доступный переход."] })
         };
         AllowedAction[] actions = issues.Length == 0 ? [next] : [];
         if (issues.Any(i => i.Code is "MISSING_WORK" or "MISSING_REVIEW" &&
             entries.Any(e => e.Id == i.TargetId && CycleRules.MissingTarget(cycle, e) == i.TargetType)))
             actions = [AllowedAction.AddException];
+        if (action == Transition.Close && issues.Length != 0 &&
+            issues.All(i => i.Code is "EXCEPTIONS_EXIST" or "OPEN_REMARK"))
+            actions = [AllowedAction.CloseWithExceptions];
+        var open = action is Transition.Close or Transition.CloseWithExceptions ? entries.ToOpenRemarks() : [];
         return new Readiness(cycle.ToRef(), action, issues.Length == 0, issues, entries.ToCounts(),
-            entries.ToExceptions(), actions);
+            entries.ToExceptions(), open, actions);
     }
 
     public async Task<Cycle> StartAsync(Guid cycleId, StartInput input, CancellationToken ct)
@@ -71,13 +83,16 @@ public sealed class TransitionService(
     }
 
     public Task<Cycle> OpenReworkAsync(Guid cycleId, OpenReworkInput input, CancellationToken ct) =>
-        AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.OpenRework, ct);
+        AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.OpenRework, [], ct);
 
     public Task<Cycle> CloseAsync(Guid cycleId, CloseInput input, CancellationToken ct) =>
-        AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.Close, ct);
+        AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.Close, [], ct);
+
+    public Task<Cycle> CloseWithExceptionsAsync(Guid cycleId, CloseWithExceptionsInput input, CancellationToken ct) =>
+        AdvanceAfterReviewsAsync(cycleId, input.ExpectedVersion, Transition.CloseWithExceptions, input.Exceptions, ct);
 
     private async Task<Cycle> AdvanceAfterReviewsAsync(Guid cycleId, int expectedVersion, Transition action,
-        CancellationToken ct)
+        RemarkExceptionInput[] exceptions, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
         await unitOfWork.ReviewCycles.LockAsync(cycleId, ct);
@@ -86,7 +101,9 @@ public sealed class TransitionService(
         var teacher = await access.RequireTeacherAsync(cycle.CourseId, ct);
         cycle.Advance(expectedVersion);
 
-        var entries = await unitOfWork.ReviewEntries.ListForCycleAsync(cycleId, ct);
+        var entries = action == Transition.CloseWithExceptions
+            ? await unitOfWork.ReviewEntries.ListForUpdateAsync(cycleId, ct)
+            : await unitOfWork.ReviewEntries.ListForCycleAsync(cycleId, ct);
         var blockers = await CompletionReadiness.InspectAsync(cycle, entries, action, store, ct);
         if (blockers.Length != 0)
             throw new TransitionBlockedException(blockers, "Устраните препятствия для перехода.");
@@ -98,10 +115,20 @@ public sealed class TransitionService(
                 new { cycle.Version, reviewsCompleted = entries.Count(e => e.CurrentCompletion() != null) },
                 fromState: "review", toState: "rework");
         }
+        else if (action == Transition.CloseWithExceptions)
+        {
+            var reasons = RemarkExceptionValidator.Validate(entries, exceptions);
+            cycle.State = CycleState.CompletedWithExceptions;
+            cycle.ClosedAt = clock.GetUtcNow().ToMicrosecondPrecision();
+            ExcludeOpenRemarks(cycle, entries, r => reasons[r.Id]);
+            audit.Record(cycle.CourseId, teacher.UserId, "cycle", cycle.Id, "closeWithExceptions",
+                new { cycle.Version, cycle.ClosedAt, excludedRemarks = reasons.Keys },
+                fromState: "rework", toState: "completedWithExceptions");
+        }
         else
         {
             cycle.State = CycleState.Completed;
-            cycle.ClosedAt = clock.GetUtcNow();
+            cycle.ClosedAt = clock.GetUtcNow().ToMicrosecondPrecision();
             audit.Record(cycle.CourseId, teacher.UserId, "cycle", cycle.Id, "close",
                 new { cycle.Version, cycle.ClosedAt, reviewsCompleted = entries.Length },
                 fromState: "rework", toState: "completed");
@@ -111,6 +138,31 @@ public sealed class TransitionService(
         await transaction.CommitAsync(ct);
         var summaries = entries.Select(e => views.Summary(e, roster, [Role.Teacher], cycle)).ToArray();
         return await views.OverviewAsync(cycle, summaries, teacher, entries.ToCounts(), ct);
+    }
+
+    private void ExcludeOpenRemarks(ReviewCycle cycle, ReviewEntry[] entries, Func<Remark, string> reason)
+    {
+        foreach (var remark in entries.SelectMany(e => e.Remarks).Where(r => r.IsOpen()))
+        {
+            var previous = JsonNamingPolicy.CamelCase.ConvertName(remark.State.ToString());
+            var item = new ReviewException
+            {
+                CycleId = cycle.Id,
+                ReviewEntryId = remark.ReviewEntryId,
+                TargetType = IssueTarget.Remark,
+                TargetId = remark.Id,
+                RemarkId = remark.Id,
+                Reason = reason(remark),
+                CreatedAt = cycle.ClosedAt!.Value,
+                CreatedBy = access.Current.Id
+            };
+            unitOfWork.ReviewExceptions.Add(item);
+            remark.State = RemarkState.Excluded;
+            remark.Version++;
+            audit.Record(cycle.CourseId, item.CreatedBy, "remark", remark.Id, "excludeRemark",
+                new { remark.Version, exceptionId = item.Id, remark.ReviewEntryId, item.CreatedAt },
+                reason: item.Reason, fromState: previous, toState: "excluded");
+        }
     }
 
     public async Task<Cycle> OpenReviewAsync(Guid cycleId, OpenReviewInput input, CancellationToken ct)
@@ -123,7 +175,7 @@ public sealed class TransitionService(
         cycle.Advance(input.ExpectedVersion);
 
         var roster = await directory.LoadAsync(cycle.CourseId, ct);
-        var entries = await unitOfWork.ReviewEntries.ListForPinningAsync(cycleId, ct);
+        var entries = await unitOfWork.ReviewEntries.ListForUpdateAsync(cycleId, ct);
         var blockers = await ReviewReadiness.InspectAsync(cycle, entries, roster, store, ct);
         if (blockers.Length != 0)
             throw new TransitionBlockedException(blockers, "Устраните препятствия для перехода.");

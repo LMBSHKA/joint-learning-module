@@ -13,8 +13,8 @@ internal sealed class ReviewCycleRepository(ReviewDb db) : Repository<ReviewCycl
             ? Db.Database.ExecuteSqlAsync($"SELECT id FROM review_cycles WHERE id = {cycleId} FOR UPDATE", ct)
             : Task.CompletedTask;
 
-    // Keep assignments stable for a remark command without serializing other remark commands.
-    public Task LockAssignmentsAsync(Guid remarkId, CancellationToken ct) =>
+    // Keep the cycle and its assignments stable without serializing other remark commands.
+    public Task LockForRemarkAsync(Guid remarkId, CancellationToken ct) =>
         Db.Database.IsNpgsql()
             ? Db.Database.ExecuteSqlAsync(
                 $"SELECT id FROM review_cycles WHERE id = (SELECT cycle_id FROM remarks WHERE id = {remarkId}) FOR SHARE", ct)

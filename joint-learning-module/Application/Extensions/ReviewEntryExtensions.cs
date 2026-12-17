@@ -5,6 +5,9 @@ namespace Application.Extensions;
 
 internal static class ReviewEntryExtensions
 {
+    internal static IEnumerable<(Remark Remark, int Number)> NumberedRemarks(this ReviewEntry entry) =>
+        entry.Remarks.OrderBy(r => r.PublishedAt).ThenBy(r => r.Id).Select((r, index) => (r, index + 1));
+
     internal static bool HasException(this ReviewEntry entry, IssueTarget target) =>
         entry.Exceptions.Any(e => e.TargetType == target);
 
