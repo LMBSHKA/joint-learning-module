@@ -1,11 +1,76 @@
 # Рецензия и доработка
 
-Для запуска нужны SDK .NET 10, PostgreSQL, dotnet-ef 10 и утилита `pdftoppm` из Poppler. Добавьте её в PATH или задайте полный путь к ней через `PdfCheck__Executable`. Выполняйте команды из папки с файлом .slnx. Создайте пустую локальную БД и задайте строку подключения в переменной окружения `ConnectionStrings__Review`. Не добавляйте пароль в Git.
+## Локальный запуск из чистой копии
+
+Понадобятся SDK .NET 10, PostgreSQL 16 с клиентскими утилитами, Poppler с `pdftoppm` и PowerShell 7.4 или новее. Пример для Windows без Docker. Выполняйте команды в одной новой консоли из папки с `joint-learning-module.slnx`. Замените пути на свои. Выберите свободные порты 55432 и 5042 и закрытую папку вне репозитория.
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$solution = (Get-Location).Path
+$web = Join-Path $solution 'joint-learning-module'
+$local = 'D:\review-local'
+$env:PATH = "C:\Program Files\PostgreSQL\16\bin;$env:PATH"
+$env:PdfCheck__Executable = 'C:\poppler\Library\bin\pdftoppm.exe'
+$env:PGHOST = '127.0.0.1'
+$env:PGPORT = '55432'
+$baseUrl = 'http://127.0.0.1:5042'
+$null = [IO.Directory]::CreateDirectory($local)
+dotnet --version
+pg_config --version
+& $env:PdfCheck__Executable -v
+```
+
+### PostgreSQL и миграции
+
+Для нового локального кластера используйте короткий путь из латинских букв без пробелов. Запускайте `initdb` один раз от обычного пользователя в новом каталоге. Укажите пароль администратора при запросе. Если уже есть отдельный сервер PostgreSQL 16, задайте его локальный порт в `PGPORT` и пропустите этот блок.
+
+```powershell
+$pgData = Join-Path $local 'pgdata'
+initdb -D $pgData -U postgres --encoding=UTF8 --locale=C --auth=scram-sha-256 --pwprompt
+pg_ctl -D $pgData -l "$local\postgres.log" -o "-h 127.0.0.1 -p $env:PGPORT" -w start
+```
+
+Создайте роль без административных прав и пустую БД. `createuser` запросит новый пароль роли `review_app` и пароль администратора `postgres`. Для уже существующей роли пропустите `createuser`.
+
+```powershell
+createuser -U postgres -W --pwprompt --no-superuser --no-createdb --no-createrole review_app
+createdb -U postgres -W --owner=review_app --template=template0 review_demo
+$db = [System.Data.Common.DbConnectionStringBuilder]::new()
+$db['Host'] = $env:PGHOST
+$db['Port'] = $env:PGPORT
+$db['Username'] = 'review_app'
+$db['Database'] = 'review_demo'
+$db['Password'] = Read-Host 'Пароль review_app' -MaskInput
+$env:ConnectionStrings__Review = $db.get_ConnectionString()
+
 dotnet restore
-dotnet ef database update --project Data --startup-project joint-learning-module
-# PowerShell 7. Создаём сессии на два часа в текущем процессе.
+dotnet build --no-restore
+$tools = Join-Path $local 'tools'
+dotnet tool install dotnet-ef --tool-path $tools --version 10.0.12
+& "$tools\dotnet-ef.exe" database update --project Data --startup-project joint-learning-module --no-build
+& "$tools\dotnet-ef.exe" migrations list --project Data --startup-project joint-learning-module --no-build
+```
+
+Последняя миграция — `20261217125525_AddReviewExceptions`. Миграции применяются отдельно от запуска API. При повторном запуске используйте уже установленный инструмент и существующую БД.
+
+### Хранилище и проверка PDF
+
+Путь фиксирован относительно корня веб-проекта — `joint-learning-module/App_Data/artifacts` из каталога решения. Подключите здесь постоянный закрытый том или выделите отдельную папку с доступом только для учётной записи приложения и резервного копирования. Не публикуйте её через веб-сервер. Для локального запуска от текущего пользователя создайте каталог и проверьте его права.
+
+```powershell
+$pdfRoot = Join-Path $web 'App_Data\artifacts'
+$null = [IO.Directory]::CreateDirectory($pdfRoot)
+Get-Acl -LiteralPath $pdfRoot | Format-List Owner, AccessToString
+```
+
+На томе хранятся байты под случайными ключами, в БД — связи с работами и SHA-256. Нужны обе части. API сверяет размер и хеш, запускает `pdftoppm` локально для всех страниц с лимитом 15 секунд и допускает к сдаче только `ready`. Для `failed` проверьте путь к исполняемому файлу и повторите запрос статуса. Для `quarantined` загрузите другой PDF. Это проверка читаемости. Антивирусную проверку при необходимости организуйте отдельно.
+
+### Сессии и запуск API
+
+Для демо создайте сессии на два часа в текущем процессе. Открытые токены остаются в таблице `$tokens`. Приложение получает только SHA-256 токена, локальный subject и срок. Не записывайте секреты в файлы проекта, команды, журналы или конфигурацию фронтенда.
+
+```powershell
 $tokens = @{}
 foreach ($name in 'teacher', 'mila', 'oleg', 'ivan', 'vera') {
     $token = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
@@ -14,19 +79,38 @@ foreach ($name in 'teacher', 'mila', 'oleg', 'ivan', 'vera') {
     [Environment]::SetEnvironmentVariable("Sessions__${hash}__ExpiresAt", [DateTimeOffset]::UtcNow.AddHours(2).ToString('O'))
     $tokens[$name] = $token
 }
-$tokens.teacher | Set-Clipboard
-dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=true
+
+function Start-ReviewApi([string]$WebRoot, [string]$Url, [switch]$SeedDemo) {
+    Start-Job -WorkingDirectory $WebRoot -ArgumentList $Url, $SeedDemo.IsPresent -ScriptBlock {
+        param($address, $seed)
+        $env:DOTNET_ENVIRONMENT = 'Development'
+        $env:ASPNETCORE_ENVIRONMENT = 'Development'
+        dotnet .\bin\Debug\net10.0\joint-learning-module.dll --urls $address "--SeedDemo=$seed"
+    }
+}
+
+$api = Start-ReviewApi $web $baseUrl -SeedDemo
 ```
 
-В Development флаг `SeedDemo` один раз добавляет преподавателя, «Орбиту», «Вектор» и задание 03. Для обычного запуска опустите флаг. Миграции применяются отдельно. Документация доступна в Development и на закрытом стенде Testing по адресам [Scalar](http://localhost:5042/scalar) и [OpenAPI](http://localhost:5042/openapi/v1.json).
+Дождитесь `Now listening` в выводе `Receive-Job $api -Keep`. Проверьте [Scalar](http://127.0.0.1:5042/scalar) и [OpenAPI](http://127.0.0.1:5042/openapi/v1.json). Документация доступна в Development и Testing. Сессии `demo:` и заполнение демоданных работают только в Development. Флаг `-SeedDemo` добавляет задание 03 и пользователей один раз. Для существующей базы опустите его. Для остановки API используйте `Stop-Job $api`. После проверки остановите созданный для неё локальный кластер командой `pg_ctl -D $pgData -w stop`.
 
-В Scalar откройте Authentication, вставьте значение из буфера обмена как токен Bearer и выполните `GET /api/v1/me`. Возьмите ID курса из `courses[0].course.id`. ID задания 03 — `00000000-0000-4000-8000-000000000003`. У «Орбиты» учётные записи mila и oleg, у «Вектора» ivan и vera. Для проверки с другой сессией скопируйте нужное значение из `$tokens` в той же консоли до запуска. Не публикуйте токены.
+### Вход для фронтенда
 
-Сервер принимает заголовок `Authorization: Bearer <токен>` и ищет в настройках SHA-256 от строки токена, локальный subject и срок. Имя пользователя или UUID не заменяют токен. Для отзыва уберите запись из конфигурации и перезапустите приложение. Сессии с префиксом `demo:` действуют только в Development. Используйте HTTP только на localhost, вне локальной разработки нужен HTTPS.
+В локальной сессии без истории и синхронизации буфера обмена выполните `$tokens.teacher | Set-Clipboard`. В Scalar откройте Authentication, вставьте токен Bearer без префикса, очистите буфер и выполните `GET /api/v1/me`. Возьмите ID курса из `courses[0].course.id`. Переключайтесь между сессиями той же командой с соответствующим ключом. Для проверки из интерфейса разработчика передавайте `Authorization: Bearer <токен>` через локальный прокси фронтенда с маршрутом `/api/v1` на `http://127.0.0.1:5042`. Храните токен в памяти. Для отзыва остановите API и запустите его в новой консоли с новыми сессиями. Используйте HTTP только на локальном компьютере, за его пределами нужен HTTPS.
+
+| Ключ | Действия в демо |
+| --- | --- |
+| `teacher` | Настройка, переходы и итог |
+| `mila` | Сдача «Орбиты» |
+| `ivan` | Сдача «Вектора» |
+| `vera` | Рецензия на работу «Орбиты» |
+| `oleg` | Рецензия на работу «Вектора» |
+
+Для одного задания можно создать один цикл. На чистой демобазе выберите ручной путь через Scalar или [сценарий PowerShell](#проверка-через-powershell).
 
 ## Пример запуска цикла в Scalar
 
-1. Для преподавателя вызовите `GET /api/v1/cycles?courseId={courseId}`. Возьмите ID из `availableAssignments[].id` и откройте задание через `GET /api/v1/assignments/{assignmentId}`.
+1. Для преподавателя вызовите `GET /api/v1/cycles?courseId={courseId}`. Возьмите ID из `availableAssignments[].id` и откройте задание через `GET /api/v1/assignments/{assignmentId}`. В демо у задания 03 ID `00000000-0000-4000-8000-000000000003`.
 2. В `POST /api/v1/assignments/{assignmentId}/cycles` укажите три будущих срока по возрастанию с часовым смещением и хотя бы один критерий. Пример тела (замените даты при необходимости) —
 
 ```json
@@ -40,11 +124,20 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 }
 ```
 
-3. В `GET /api/v1/courses/{courseId}/teams` выберите команду и повторите запрос с `authorTeamId`. Для каждой работы назначьте координатора из авторов и рецензента из другой команды. Отправьте оба назначения вместе в `PUT /api/v1/cycles/{cycleId}/entries`. Используйте `cycle.id` и `cycle.version` из предыдущего ответа.
-4. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=start`. После устранения всех препятствий передайте последнюю версию в `POST /api/v1/cycles/{cycleId}/start` как `expectedVersion`.
-5. Для сессии координатора откройте `GET /api/v1/cycles/{cycleId}`. У работы с действием `uploadFile` возьмите `entries[].id`. Передайте один PDF в поле `file` формы `POST /api/v1/entries/{entryId}/artifacts` до срока сдачи.
+3. Сохраните `cycle.id` и `cycle.version` из ответа. В `GET /api/v1/courses/{courseId}/teams` возьмите `teams[].id` и повторите запрос с `?authorTeamId={teamId}` для каждой команды. Выберите кандидатов с `eligible: true` из `coordinators[].user` и `reviewers[].user`. В шаблоне замените названия и имена на реальные ID, `expectedVersion` на версию цикла и отправьте оба назначения в `PUT /api/v1/cycles/{cycleId}/entries`.
 
-Загрузка принимает PDF до 20 МиБ включительно, проверяет имя, MIME-тип и сигнатуру, записывает SHA-256 и сохраняет файл под случайным ключом в закрытой папке `App_Data/artifacts` веб-проекта. Папка должна быть доступна на запись только приложению. Не подключайте её к статическим файлам. Ответ 202 со статусом `checking` означает приём файла. Получите статус по `GET /api/v1/artifacts/{artifactId}`. Первый запрос проверяет размер и SHA-256, затем локально читает все страницы через Poppler с лимитом времени 15 секунд. При `failed` повторите запрос, при `quarantined` замените файл. Отправить можно только `ready`. Проверка читаемости не заменяет антивирус.
+```json
+{
+  "expectedVersion": 1,
+  "entries": [
+    { "teamId": "Орбита", "coordinatorId": "Мила Юдина", "reviewerId": "Вера Смирнова", "reason": "Взаимная проверка" },
+    { "teamId": "Вектор", "coordinatorId": "Иван Орлов", "reviewerId": "Олег Ким", "reason": "Взаимная проверка" }
+  ]
+}
+```
+
+4. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=start`. При `canProceed: true` отправьте `POST /api/v1/cycles/{cycleId}/start` с телом `{"expectedVersion":2}`, заменив 2 на последнюю `cycle.version` из проверки готовности.
+5. Для сессии координатора откройте `GET /api/v1/cycles/{cycleId}`. У работы с действием `uploadFile` возьмите `entries[].id`. До срока сдачи передайте один PDF до 20 МиБ с типом `application/pdf` в поле `file` формы `POST /api/v1/entries/{entryId}/artifacts`. Ответ 202 со статусом `checking` содержит `id`. Запустите проверку через `GET /api/v1/artifacts/{artifactId}` и дождитесь `ready`.
 
 6. Для сдачи вызовите `POST /api/v1/entries/{entryId}/versions`. В заголовке `Idempotency-Key` передайте новый UUID. В теле укажите `expectedVersion` из версии работы и `artifactId` из загрузки со статусом `ready`. Ответ 201 содержит карточку работы и v1. Если ответ потерялся, повторите запрос с тем же ключом и тем же телом. Для одной работы на сдаче доступна одна исходная версия.
 
@@ -54,11 +147,23 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 9. Когда `canProceed` равно `true`, передайте `cycle.version` в поле `expectedVersion` запроса `POST /api/v1/cycles/{cycleId}/open-review`. Этап изменится на `review`. У каждой работы появится `reviewVersionId`, а у исходного PDF — `isReviewVersion: true`. Теперь назначенный рецензент может открыть работу и файл через запросы из пункта 7.
 
-10. Войдите под учётной записью назначенного рецензента. В обзоре цикла найдите работу с действием `completeReview` и откройте `GET /api/v1/entries/{entryId}/review`. Сверьте PDF по `reviewVersion.id` с критериями `criteria`. Для рецензии без замечаний передайте `entry.version` в поле `expectedVersion` запроса `POST /api/v1/entries/{entryId}/review/complete` до срока рецензирования. Проверьте `noRemarks: true` и `completedAt`. Повторите проверку под учётной записью второго рецензента.
+10. Войдите под учётной записью назначенного рецензента. В обзоре цикла найдите работу с действием `completeReview` и откройте `GET /api/v1/entries/{entryId}/review`. Сверьте PDF по `reviewVersion.id` с критериями `criteria`. Для рецензии без замечаний передайте `entry.version` в поле `expectedVersion` и `noRemarks: true` в теле запроса `POST /api/v1/entries/{entryId}/review/complete` до срока рецензирования. Проверьте `noRemarks: true` и `completedAt`. Повторите проверку под учётной записью второго рецензента.
 
 11. От имени преподавателя вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=openRework`. Пока хотя бы одна рецензия не завершена, в `blockers` будет `MISSING_REVIEW`. При `canProceed: true` передайте `cycle.version` в поле `expectedVersion` запроса `POST /api/v1/cycles/{cycleId}/open-rework`.
 
 12. На этапе доработки преподаватель видит предварительную сводку в `GET /api/v1/cycles/{cycleId}/result`. Вызовите `GET /api/v1/cycles/{cycleId}/readiness?action=close`. Используйте полученную `cycle.version` как `expectedVersion` в `POST /api/v1/cycles/{cycleId}/close`. Повторите запрос сводки. После закрытия заполнено `closedAt`, участникам доступны итоги по видимым им работам. При двух рецензиях без замечаний у преподавателя `counts.reviewsCompleted` равно 2, `counts.remarks` равно 0.
+
+### Проверка через PowerShell
+
+Для автоматической проверки того же сценария запустите [Invoke-ReviewDemo.ps1](scripts/Invoke-ReviewDemo.ps1) в консоли с сессиями. Нужен уже запущенный локальный API с чистой демобазой. Подставьте путь к небольшому читаемому PDF. Сценарий сдаёт его от обеих команд, завершает обе рецензии, закрывает цикл и сверяет итог и оба файла через HTTP.
+
+```powershell
+$demo = Join-Path $solution 'scripts\Invoke-ReviewDemo.ps1'
+$receipt = & $demo -BaseUrl $baseUrl -Tokens $tokens -PdfPath 'D:\samples\report.pdf'
+$receipt | ConvertTo-Json -Depth 4
+```
+
+В результате остаются только ID цикла, ID обеих работ и закреплённых версий, SHA-256 полученных PDF. Сценарий принимает только локальный адрес без пути, редиректы и прокси отключены. Он не очищает данные. Если цикл уже создан, продолжите в Scalar. Для проверки восстановления после ручного прохождения сохраните в `$receipt` объект с полями `CycleId` и `Versions`. В `Versions` нужны два объекта с `EntryId` и `VersionId` из `entries[].id` и `entries[].reviewVersionId` итоговой сводки и `Sha256` из `(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash` для исходного файла каждой команды.
 
 ### Очередь работ и замечаний
 
@@ -185,6 +290,77 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 Назначенный рецензент проверяет версию из `attempts[].workVersionId` и указанное место исправления. Для попытки со статусом `pending` до окончания доработки вызовите `POST /api/v1/remarks/{remarkId}/attempts/{attemptId}/confirm`. Возьмите `attempts[].id` и передайте актуальную `version` карточки в `expectedVersion`. Исполнитель не может подтвердить собственную попытку. В сводке преподавателя увеличится `counts.confirmed`. Когда открытых замечаний не останется, снова проверьте готовность к закрытию и завершите цикл отдельным запросом.
 
+## Пробное восстановление и возврат к afc64b6
+
+Предыдущая совместимая сборка `afc64b6` поддерживает состояния цикла до отмены включительно. У неё та же последняя миграция `AddReviewExceptions`. В этой версии нет запросов очереди, журнала и входящих, учитывайте это при выборе фронтенда. Проверьте старую сборку на отдельной копии данных. Понижение схемы для этой пары версий не требуется.
+
+### Согласованная копия
+
+Сохраните `$receipt` из предыдущего сценария. Остановите API, дождитесь завершения запросов и убедитесь, что никто больше не меняет БД и каталог PDF. Держите запись остановленной до окончания обеих операций копирования. PostgreSQL должен продолжать работать. Каталог резервной копии должен быть закрыт для посторонних.
+
+```powershell
+Stop-Job $api
+$backup = Join-Path $local ("backup-" + [guid]::NewGuid().ToString('N'))
+$null = New-Item -ItemType Directory -Path $backup
+$dump = Join-Path $backup 'review.dump'
+$files = Join-Path $backup 'artifacts'
+$proof = Join-Path $backup 'receipt.json'
+pg_dump -U review_app -W -Fc -f $dump review_demo
+Copy-Item -LiteralPath $pdfRoot -Destination $files -Recurse -Force
+$receipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $proof -Encoding utf8
+```
+
+Для демонстрации ниже используется новая БД `review_restore` в этом же локальном кластере и отдельная копия файлов. Если имя занято, выберите другое во всех командах. При любой ошибке прервите проверку, не заменяя рабочие данные. Утилиты запрашивают пароль роли, указанной после `-U`.
+
+```powershell
+createdb -U postgres -W --owner=review_app --template=template0 review_restore
+pg_restore -U review_app -W --single-transaction --no-owner --no-acl --dbname=review_restore $dump
+```
+
+### Проверка старой сборки
+
+Понадобится Git и локальная история с коммитом `afc64b6`. Распакуйте его в новый закрытый каталог, соберите решение, скопируйте дерево файлов с сохранением ключей. Исходная рабочая копия останется на месте.
+
+```powershell
+$repo = Split-Path -Parent $solution
+$archive = Join-Path $backup 'afc64b6.zip'
+$prior = Join-Path $local ("check-" + [guid]::NewGuid().ToString('N'))
+git -C $repo archive --format=zip --output=$archive afc64b6
+Expand-Archive -LiteralPath $archive -DestinationPath $prior
+$oldSolution = Join-Path $prior 'joint-learning-module'
+$oldWeb = Join-Path $oldSolution 'joint-learning-module'
+$oldSln = Join-Path $oldSolution 'joint-learning-module.slnx'
+dotnet restore $oldSln
+dotnet build $oldSln --no-restore
+$oldFiles = Join-Path $oldWeb 'App_Data\artifacts'
+if (Test-Path -LiteralPath $oldFiles) { throw 'Нужен новый каталог для проверки.' }
+$null = [IO.Directory]::CreateDirectory((Split-Path -Parent $oldFiles))
+Copy-Item -LiteralPath $files -Destination $oldFiles -Recurse -Force
+
+$db['Database'] = 'review_restore'
+$env:ConnectionStrings__Review = $db.get_ConnectionString()
+$oldUrl = 'http://127.0.0.1:5043'
+$oldApi = Start-ReviewApi $oldWeb $oldUrl
+```
+
+Проверьте `Receive-Job $oldApi -Keep`. Когда появится `Now listening`, запустите сценарий из текущего решения в режиме чтения. Используйте действующую сессию преподавателя. Если срок истёк, перед запуском старой сборки повторите блок генерации сессий без запуска основной.
+
+```powershell
+$demo = Join-Path $solution 'scripts\Invoke-ReviewDemo.ps1'
+$saved = Get-Content -LiteralPath $proof -Raw -Encoding utf8 | ConvertFrom-Json
+& $demo -BaseUrl $oldUrl -Tokens $tokens -Receipt $saved
+```
+
+Проверка вызывает только `GET /api/v1/cycles/{cycleId}/result` и `GET /api/v1/versions/{versionId}/file`. Успешный ответ подтверждает состояние `completed`, две работы, две завершённые рецензии без замечаний и совпадение ID закреплённых версий. SHA-256 рассчитывается по реально полученным байтам каждого PDF и сравнивается с сохранённым значением. При расхождении проверьте соответствие дампа и тома, права чтения и выбранную БД. До устранения расхождений возврат небезопасен.
+
+Завершите проверку и верните в консоли исходное подключение. Для продолжения работы можно снова выполнить `$api = Start-ReviewApi $web $baseUrl` без заполнения демоданных. По окончании локальной работы остановите API и созданный для демо кластер, закройте консоль с временными сессиями.
+
+```powershell
+Stop-Job $oldApi
+$db['Database'] = 'review_demo'
+$env:ConnectionStrings__Review = $db.get_ConnectionString()
+```
+
 ## Структура решения
 
 | Проект | Где искать код |
@@ -205,4 +381,17 @@ dotnet run --project joint-learning-module --launch-profile http -- --SeedDemo=t
 
 ## Проверка
 
-`dotnet test` по умолчанию создаёт изолированные SQLite в памяти и поднимает Kestrel на случайных локальных портах. Для прогона на PostgreSQL задайте `REVIEW_TEST_POSTGRES` строкой подключения к служебной базе тестового сервера, например `Host=localhost;Database=postgres;Username=review_test`. Нужны права CREATEDB. Каждый тест создаёт БД со случайным именем review_test_*, применяет миграции и удаляет только эту БД. Строка подключения приложения в тестах не используется.
+`dotnet test --no-build` после сборки решения по умолчанию создаёт изолированные SQLite в памяти и поднимает Kestrel на случайных локальных портах. Для прогона на PostgreSQL используйте отдельную роль `review_test` с правом CREATEDB и строку подключения к служебной базе тестового сервера. Каждый тест создаёт БД со случайным именем `review_test_*`, применяет миграции и удаляет только эту БД. Строка подключения приложения в тестах не используется.
+
+```powershell
+# Один раз в локальном тестовом кластере
+createuser -U postgres -W --pwprompt --no-superuser --createdb --no-createrole review_test
+$testDb = [System.Data.Common.DbConnectionStringBuilder]::new()
+$testDb['Host'] = $env:PGHOST
+$testDb['Port'] = $env:PGPORT
+$testDb['Database'] = 'postgres'
+$testDb['Username'] = 'review_test'
+$testDb['Password'] = Read-Host 'Пароль review_test' -MaskInput
+$env:REVIEW_TEST_POSTGRES = $testDb.get_ConnectionString()
+try { dotnet test --no-build } finally { $env:REVIEW_TEST_POSTGRES = $null }
+```
