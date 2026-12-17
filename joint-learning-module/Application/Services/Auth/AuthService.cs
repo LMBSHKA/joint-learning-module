@@ -47,6 +47,32 @@ public sealed class AuthService(IAccountRepository accounts, ICredentialProtecti
         return grant;
     }
 
+    public async Task<SessionGrant> RefreshAsync(string? token, CancellationToken ct)
+    {
+        var session = await RequireSessionAsync(token, ct);
+        var replacement = NewToken();
+        if (!await accounts.RotateAsync(session.RefreshHash, Digest(replacement), ct))
+            throw DomainException.SessionExpired();
+        return new SessionGrant(session.Id, session.Account.User.Subject, replacement, session.ExpiresAt);
+    }
+
+    public async Task LogoutAsync(string? token, CancellationToken ct)
+    {
+        var session = await RequireSessionAsync(token, ct);
+        if (!await accounts.RevokeAsync(session.RefreshHash, clock.GetUtcNow(), ct))
+            throw DomainException.SessionExpired();
+    }
+
+    private async Task<AuthSession> RequireSessionAsync(string? token, CancellationToken ct)
+    {
+        if (token is not { Length: 64 } || !token.All(char.IsAsciiHexDigit))
+            throw DomainException.SessionExpired();
+        var session = await accounts.FindSessionAsync(Digest(token), ct);
+        if (session == null || session.ExpiresAt <= clock.GetUtcNow().AddSeconds(1))
+            throw DomainException.SessionExpired();
+        return session;
+    }
+
     private string Validate(string email, string password)
     {
         email = email.Trim().Normalize().ToLowerInvariant();

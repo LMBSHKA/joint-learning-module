@@ -40,4 +40,16 @@ public sealed class AccountRepository(ReviewDb db) : IAccountRepository
             .Select(s => (DateTimeOffset?)s.ExpiresAt).SingleOrDefaultAsync(ct);
         return expiry > now;
     }
+
+    public Task<AuthSession?> FindSessionAsync(string hash, CancellationToken ct) =>
+        Current(hash).AsNoTracking().Include(s => s.Account.User).SingleOrDefaultAsync(ct);
+
+    public async Task<bool> RotateAsync(string hash, string replacement, CancellationToken ct) =>
+        await Current(hash).ExecuteUpdateAsync(set => set.SetProperty(s => s.RefreshHash, replacement), ct) == 1;
+
+    public async Task<bool> RevokeAsync(string hash, DateTimeOffset now, CancellationToken ct) =>
+        await Current(hash).ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now), ct) == 1;
+
+    private IQueryable<AuthSession> Current(string hash) =>
+        db.AuthSessions.Where(s => s.RefreshHash == hash && s.RevokedAt == null && s.Account.User.Active);
 }

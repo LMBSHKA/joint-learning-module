@@ -7,4 +7,6 @@ public interface IAuthService
 {
     Task<SessionGrant> RegisterAsync(RegisterInput input, CancellationToken ct);
     Task<SessionGrant> LoginAsync(LoginInput input, CancellationToken ct);
+    Task<SessionGrant> RefreshAsync(string? token, CancellationToken ct);
+    Task LogoutAsync(string? token, CancellationToken ct);
 }

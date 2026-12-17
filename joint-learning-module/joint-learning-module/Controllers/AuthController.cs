@@ -24,6 +24,19 @@ public sealed class AuthController(IAuthService auth, IAccessTokens tokens, IHos
     public async Task<AuthResponse> Login(LoginInput input, CancellationToken ct) =>
         Issue(await auth.LoginAsync(input, ct));
 
+    [HttpPost("refresh", Name = "refresh")]
+    public async Task<AuthResponse> Refresh(SessionInput input, CancellationToken ct) =>
+        Issue(await auth.RefreshAsync(Request.Cookies[Cookie], ct));
+
+    [HttpPost("logout", Name = "logout")]
+    [ProducesResponseType(204)]
+    public async Task<IActionResult> Logout(SessionInput input, CancellationToken ct)
+    {
+        await auth.LogoutAsync(Request.Cookies[Cookie], ct);
+        Response.Cookies.Delete(Cookie, CookieSettings());
+        return NoContent();
+    }
+
     private AuthResponse Issue(SessionGrant grant)
     {
         var response = tokens.Issue(grant);
