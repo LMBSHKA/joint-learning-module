@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Application.DTO.Auth;
 using Application.DTO.Cycles;
 using Application.DTO.Entries;
 using Application.DTO.Remarks;
@@ -19,6 +20,28 @@ internal static class ApiDocumentation
         CancellationToken cancellationToken)
     {
         var type = context.JsonTypeInfo.Type;
+        if (type == typeof(SessionInput))
+            schema.Examples = [JsonSerializer.SerializeToNode(new SessionInput())!];
+        if ((type == typeof(RegisterInput) || type == typeof(LoginInput)) && schema.Properties != null)
+        {
+            if (schema.Properties["email"] is OpenApiSchema email)
+            {
+                email.Format = "email";
+                email.MaxLength = 254;
+            }
+            if (schema.Properties["password"] is OpenApiSchema password)
+            {
+                password.Format = "password";
+                password.WriteOnly = true;
+                password.MinLength = 12;
+                password.MaxLength = 128;
+            }
+            if (type == typeof(RegisterInput) && schema.Properties["displayName"] is OpenApiSchema name)
+            {
+                name.MinLength = 1;
+                name.MaxLength = 100;
+            }
+        }
         if (type.IsEnum && schema.Enum != null)
             schema.Type = JsonSchemaType.String;
         if ((type == typeof(Counts) || type == typeof(Issue)) && schema.Properties != null)
@@ -90,7 +113,15 @@ internal static class ApiDocumentation
         {
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
-            Description = "Вставьте токен действующей локальной сессии из инструкции запуска без префикса Bearer."
+            BearerFormat = "JWT",
+            Description = "Вставьте accessToken из register, login или refresh без префикса Bearer."
+        });
+        document.AddComponent("RefreshCookie", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.ApiKey,
+            In = ParameterLocation.Cookie,
+            Name = "jl_refresh",
+            Description = "Браузер автоматически отправляет HttpOnly cookie на /api/v1/auth."
         });
         document.Security = [new OpenApiSecurityRequirement
         {
@@ -137,9 +168,29 @@ internal static class ApiDocumentation
             }
             if (operation.OperationId == "uploadArtifact")
                 operation.RequestBody = PdfRequest();
+            if (operation.OperationId is "register" or "login" or "refresh" or "logout")
+                DescribeAuth(operation, document);
 
             AddErrors(operation, document, json);
         }
+    }
+
+    private static void DescribeAuth(OpenApiOperation operation, OpenApiDocument document)
+    {
+        var security = new OpenApiSecurityRequirement();
+        if (operation.OperationId is "refresh" or "logout")
+            security[new OpenApiSecuritySchemeReference("RefreshCookie", document)] = [];
+        operation.Security = [security];
+        var response = (OpenApiResponse)operation.Responses!.Single(r => r.Key.StartsWith('2')).Value;
+        response.Headers = new Dictionary<string, IOpenApiHeader>
+        {
+            ["Set-Cookie"] = new OpenApiHeader
+            {
+                Description = operation.OperationId == "logout" ? "Удаление jl_refresh." :
+                    "jl_refresh с HttpOnly, SameSite=Strict, Path=/api/v1/auth и Secure в Production.",
+                Schema = new OpenApiSchema { Type = JsonSchemaType.String }
+            }
+        };
     }
 
     private static void AddErrors(OpenApiOperation operation, OpenApiDocument document, JsonSerializerOptions json)
@@ -166,6 +217,20 @@ internal static class ApiDocumentation
         }
 
         Add("400", ApiExamples.Validation(operation.OperationId));
+        if (operation.OperationId is "register" or "login" or "refresh" or "logout")
+        {
+            if (operation.OperationId == "register")
+                Describe("409", "REGISTRATION_CONFLICT", "Не удалось создать учётную запись.");
+            else if (operation.OperationId == "login")
+                Describe("401", "INVALID_CREDENTIALS", "Неверная почта или пароль.");
+            else
+                Describe("401", "SESSION_EXPIRED", "Войдите в систему ещё раз.");
+            Describe("413", "REQUEST_TOO_LARGE", "Размер запроса не должен превышать 8 КиБ.");
+            Describe("415", "UNSUPPORTED_MEDIA_TYPE", "Используйте application/json.");
+            Describe("429", "RATE_LIMITED", "Слишком много попыток. Повторите позже.");
+            Describe("500", "TEMPORARY_FAILURE", "Повторите запрос позже.");
+            return;
+        }
         Describe("401", "SESSION_EXPIRED", "Войдите в систему ещё раз.");
         Describe("403", "FORBIDDEN", "Действие недоступно.");
         Describe("404", "NOT_FOUND", "Объект не найден.");

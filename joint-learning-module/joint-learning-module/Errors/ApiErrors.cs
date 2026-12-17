@@ -51,6 +51,7 @@ internal static class ApiErrors
 
     public static Task WriteStatusAsync(HttpContext context)
     {
+        var auth = context.Request.Path.StartsWithSegments("/api/v1/auth");
         var (code, message) = context.Response.StatusCode switch
         {
             400 => ("VALIDATION_ERROR", "Проверьте формат запроса."),
@@ -58,6 +59,8 @@ internal static class ApiErrors
             403 => ("FORBIDDEN", "Действие недоступно."),
             404 => ("NOT_FOUND", "Объект не найден."),
             405 => ("METHOD_NOT_ALLOWED", "Метод не поддерживается."),
+            413 when auth => ("REQUEST_TOO_LARGE", "Размер запроса не должен превышать 8 КиБ."),
+            415 when auth => ("UNSUPPORTED_MEDIA_TYPE", "Используйте application/json."),
             413 => ("FILE_TOO_LARGE", "Превышен размер файла."),
             415 => ("UNSUPPORTED_FILE_TYPE", "Формат данных не поддерживается."),
             429 => ("RATE_LIMITED", "Слишком много попыток. Повторите позже."),

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Application.DTO.Artifacts;
+using Application.DTO.Auth;
 using Application.DTO.Courses;
 using Application.DTO.Cycles;
 using Application.DTO.Entries;
@@ -63,7 +64,11 @@ public class ContractTests
         new("POST", "/cycles/{cycleId}/close", "closeCycle", typeof(Cycle), typeof(CloseInput)),
         new("POST", "/cycles/{cycleId}/close-with-exceptions", "closeWithExceptions", typeof(Cycle), typeof(CloseWithExceptionsInput)),
         new("POST", "/cycles/{cycleId}/cancel", "cancelCycle", typeof(Cycle), typeof(CancelInput)),
-        new("GET", "/cycles/{cycleId}/result", "getCycleResult", typeof(CycleResult))
+        new("GET", "/cycles/{cycleId}/result", "getCycleResult", typeof(CycleResult)),
+        new("POST", "/auth/register", "register", typeof(AuthResponse), typeof(RegisterInput), 201),
+        new("POST", "/auth/login", "login", typeof(AuthResponse), typeof(LoginInput)),
+        new("POST", "/auth/refresh", "refresh", typeof(AuthResponse), typeof(SessionInput)),
+        new("POST", "/auth/logout", "logout", null, typeof(SessionInput), 204)
     ];
 
     private static readonly JsonSerializerOptions Strict = new(Workflow.Json)
@@ -85,7 +90,11 @@ public class ContractTests
         var actual = doc.GetProperty("paths").EnumerateObject()
             .SelectMany(p => p.Value.EnumerateObject(), (p, m) => (Key: (m.Name.ToUpperInvariant(), p.Name), m.Value))
             .ToDictionary(item => item.Key, item => item.Value);
-        Assert.Equal(42, Plan.Length);
+        Assert.Equal("JWT", schemes.GetProperty("LocalSession").GetProperty("bearerFormat").GetString());
+        var cookie = schemes.GetProperty("RefreshCookie");
+        Assert.Equal("cookie", cookie.GetProperty("in").GetString());
+        Assert.Equal("jl_refresh", cookie.GetProperty("name").GetString());
+        Assert.Equal(42 + 4, Plan.Length);
         Assert.Equal(Plan.Length, actual.Count);
         var names = new HashSet<string>();
         foreach (var endpoint in Plan)
@@ -97,7 +106,11 @@ public class ContractTests
             foreach (var field in new[] { "description", "summary" })
                 Assert.False(string.IsNullOrWhiteSpace(operation.GetProperty(field).GetString()), endpoint.Id);
             var auth = operation.TryGetProperty("security", out var local) ? local : security;
-            Assert.True(Assert.Single(auth.EnumerateArray()).TryGetProperty("LocalSession", out _), endpoint.Id);
+            var requirement = Assert.Single(auth.EnumerateArray());
+            if (endpoint.Id is "register" or "login")
+                Assert.Empty(requirement.EnumerateObject());
+            else
+                Assert.True(requirement.TryGetProperty(endpoint.Id is "refresh" or "logout" ? "RefreshCookie" : "LocalSession", out _), endpoint.Id);
             var schemas = components.GetProperty("schemas");
             if (endpoint.Request != null)
                 CheckJson(operation.GetProperty("requestBody"), schemas, endpoint.Request);
@@ -110,8 +123,12 @@ public class ContractTests
             var responses = operation.GetProperty("responses");
             var success = responses.EnumerateObject().Single(r => r.Name.StartsWith('2'));
             Assert.Equal(endpoint.Status.ToString(), success.Name);
+            if (endpoint.Path.StartsWith("/auth/"))
+                Assert.True(success.Value.GetProperty("headers").TryGetProperty("Set-Cookie", out _));
             if (endpoint.Response != null)
                 CheckJson(success.Value, schemas, endpoint.Response);
+            else if (endpoint.Id == "logout")
+                Assert.False(success.Value.TryGetProperty("content", out _));
             else
             {
                 var pdf = Assert.Single(success.Value.GetProperty("content").EnumerateObject());
@@ -119,7 +136,7 @@ public class ContractTests
                 CheckBinary(pdf.Value.GetProperty("schema"));
                 Assert.True(success.Value.GetProperty("headers").TryGetProperty("Content-Disposition", out _));
             }
-            CheckErrors(responses);
+            CheckErrors(responses, endpoint);
         }
         Assert.Empty(actual);
     }
@@ -149,15 +166,26 @@ public class ContractTests
     {
         var json = body.GetProperty("content").GetProperty("application/json");
         Assert.Equal($"#/components/schemas/{type.Name}", json.GetProperty("schema").GetProperty("$ref").GetString());
+        var schema = schemas.GetProperty(type.Name);
+        if (type == typeof(SessionInput))
+        {
+            var empty = Assert.Single(schema.GetProperty("examples").EnumerateArray());
+            Assert.Empty(empty.EnumerateObject());
+            Assert.True(body.GetProperty("required").GetBoolean());
+            return;
+        }
         var example = json.GetProperty("example");
-        foreach (var field in schemas.GetProperty(type.Name).GetProperty("required").EnumerateArray())
+        foreach (var field in schema.GetProperty("required").EnumerateArray())
             Assert.True(example.TryGetProperty(field.GetString()!, out _), $"{type.Name}: {field}");
         Assert.NotNull(example.Deserialize(type, Strict));
     }
 
-    private static void CheckErrors(JsonElement responses)
+    private static void CheckErrors(JsonElement responses, Endpoint endpoint)
     {
-        foreach (var status in new[] { "400", "401", "403", "404", "500" })
+        string[] required = endpoint.Path.StartsWith("/auth/")
+            ? ["400", endpoint.Id == "register" ? "409" : "401", "413", "415", "429", "500"]
+            : ["400", "401", "403", "404", "500"];
+        foreach (var status in required)
             Assert.True(responses.TryGetProperty(status, out _), status);
         foreach (var error in responses.EnumerateObject().Where(r => !r.Name.StartsWith('2')))
         {
@@ -178,10 +206,10 @@ public class ContractTests
     }
 
     [Fact]
-    public async Task EveryPlannedRouteRequiresAnAuthenticatedSessionBeforeProcessingInput()
+    public async Task EveryLearningRouteRequiresAnAuthenticatedSessionBeforeProcessingInput()
     {
         await using var api = await ApiHost.StartAsync();
-        foreach (var endpoint in Plan)
+        foreach (var endpoint in Plan.Where(e => !e.Path.StartsWith("/auth/")))
         {
             var path = "/api/v1" + Regex.Replace(endpoint.Path, @"\{\w+\}", _ => Guid.NewGuid().ToString());
             using var request = new HttpRequestMessage(new HttpMethod(endpoint.Method), path);

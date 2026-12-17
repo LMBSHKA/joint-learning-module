@@ -1,4 +1,5 @@
 using Application.DTO.Artifacts;
+using Application.DTO.Auth;
 using Application.DTO.Courses;
 using Application.DTO.Cycles;
 using Application.DTO.Entries;
@@ -343,8 +344,13 @@ internal static class ApiExamples
             new Notification(Id(34), due.AddDays(-1), mila, "submitVersion", "Команда «Орбита» сдала версию 1.",
                 NotificationTarget.Entry, assigned.Id, orbit, null, null, card.ReviewVersion.Id, null, null)
         ]);
+        var credentials = new LoginInput("student@example.org", "replace-this-password");
+        var access = new AuthResponse("Bearer", "header.payload.signature", due);
         return new Dictionary<string, OperationExample>
         {
+            ["register"] = new(access, new RegisterInput(credentials.Email, credentials.Password, "Мария Иванова")),
+            ["login"] = new(access, credentials),
+            ["refresh"] = new(access),
             ["getMe"] = new(new Me(teacher, [new CourseAccess(course, CourseRole.Teacher, [])])),
             ["getAssignment"] = new(new AssignmentCard(assignment, course, "Командный отчёт в PDF",
                 "Анализ ответов и выводы команды", [vector, orbit], null, [AllowedAction.CreateCycle])),
@@ -409,6 +415,7 @@ internal static class ApiExamples
     {
         var field = operation switch
         {
+            "register" or "login" => "email",
             "createCycle" or "updateSettings" => "criteria[0].title",
             "replaceEntries" => "entries[0].reviewerId",
             "replaceAssignment" => "userId",

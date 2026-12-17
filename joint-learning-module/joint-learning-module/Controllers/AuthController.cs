@@ -16,19 +16,27 @@ public sealed class AuthController(IAuthService auth, IAccessTokens tokens, IHos
     private const string Cookie = "jl_refresh";
 
     [HttpPost("register", Name = "register")]
+    [EndpointSummary("Зарегистрироваться в Joint Learning")]
+    [EndpointDescription("Без Bearer. Замените данные примера своими. Новый пользователь получает accessToken на 10 минут и HttpOnly cookie jl_refresh на 14 дней. Доступ к курсам назначается отдельно. Используйте accessToken в Scalar без префикса Bearer для GET /api/v1/me.")]
     [ProducesResponseType<AuthResponse>(201)]
     public async Task<ActionResult<AuthResponse>> Register(RegisterInput input, CancellationToken ct) =>
         StatusCode(201, Issue(await auth.RegisterAsync(input, ct)));
 
     [HttpPost("login", Name = "login")]
+    [EndpointSummary("Войти по почте и паролю")]
+    [EndpointDescription("Без Bearer. Адрес сравнивается без учёта регистра. Возвращает новый accessToken и устанавливает отдельную cookie jl_refresh. Регистрация и вход ограничены десятью попытками в минуту на адрес.")]
     public async Task<AuthResponse> Login(LoginInput input, CancellationToken ct) =>
         Issue(await auth.LoginAsync(input, ct));
 
     [HttpPost("refresh", Name = "refresh")]
+    [EndpointSummary("Обновить токен доступа")]
+    [EndpointDescription("Отправьте JSON {} с cookie jl_refresh с того же сайта. Браузер заменит cookie автоматически. После ротации прежняя cookie недействительна. Исходный срок сессии не продлевается. Обновите Bearer значением accessToken из ответа.")]
     public async Task<AuthResponse> Refresh(SessionInput input, CancellationToken ct) =>
         Issue(await auth.RefreshAsync(Request.Cookies[Cookie], ct));
 
     [HttpPost("logout", Name = "logout")]
+    [EndpointSummary("Завершить текущую сессию")]
+    [EndpointDescription("Отправьте JSON {} с текущей cookie jl_refresh. Сервер отзывает все accessToken этой сессии и удаляет cookie. Другие сессии сохраняются.")]
     [ProducesResponseType(204)]
     public async Task<IActionResult> Logout(SessionInput input, CancellationToken ct)
     {

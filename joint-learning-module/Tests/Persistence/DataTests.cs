@@ -26,6 +26,22 @@ public class DataTests
     }
 
     [Fact]
+    public async Task AccountsUpgradePreservesUsersWithoutCreatingCredentials()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var db = database.Open();
+        if (db.Database.IsNpgsql())
+            await db.Database.MigrateAsync("AddReviewExceptions");
+        var users = await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => new { u.Id, u.Subject }).ToArrayAsync();
+        if (db.Database.IsNpgsql())
+            await db.Database.MigrateAsync();
+        Assert.Equal(users, await db.Users.AsNoTracking().OrderBy(u => u.Id).Select(u => new { u.Id, u.Subject }).ToArrayAsync());
+        Assert.Equal(5, await db.CourseMemberships.CountAsync());
+        Assert.False(await db.LocalAccounts.AnyAsync());
+        Assert.False(await db.AuthSessions.AnyAsync());
+    }
+
+    [Fact]
     public void PostgreSqlModelMatchesLatestMigration()
     {
         var options = new DbContextOptionsBuilder<ReviewDb>().UseNpgsql().Options;
