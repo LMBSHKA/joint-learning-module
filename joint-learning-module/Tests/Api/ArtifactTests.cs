@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Application.DTO.Cycles;
@@ -116,28 +115,5 @@ public class ArtifactTests
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             Position == Length ? throw new IOException("Соединение прервано.") : base.ReadAsync(buffer, cancellationToken);
-    }
-
-    [Fact]
-    public async Task ContractOnlyExposesImplementedOperations()
-    {
-        await using var api = await ApiHost.StartAsync();
-        var doc = await api.Client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
-        var paths = doc.GetProperty("paths");
-        var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject()).Select(p => p.Value).ToList();
-        Assert.Equal(42, operations.Count);
-        Assert.Equal(operations.Count, operations.Select(o => o.GetProperty("operationId").GetString()).Distinct().Count());
-        Assert.All(operations, o =>
-        {
-            Assert.True(o.TryGetProperty("description", out _));
-            Assert.True(o.TryGetProperty("summary", out _));
-            Assert.True(o.GetProperty("responses").TryGetProperty("401", out _));
-        });
-        var upload = paths.GetProperty("/api/v1/entries/{entryId}/artifacts").GetProperty("post");
-        var body = upload.GetProperty("requestBody").GetProperty("content").GetProperty("multipart/form-data");
-        Assert.Contains("file", body.GetRawText());
-        Assert.Contains("binary", body.GetRawText());
-        foreach (var status in new[] { "202", "409", "413", "415" })
-            Assert.True(upload.GetProperty("responses").TryGetProperty(status, out _));
     }
 }

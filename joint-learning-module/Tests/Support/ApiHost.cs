@@ -36,14 +36,19 @@ internal sealed class ApiHost(WebApplication app, DirectoryInfo pdfDirectory) : 
         return new ApiHost(app, pdf);
     }
 
-    public HttpClient SignIn(string name, bool expired = false)
+    public HttpClient SignIn(string name, bool expired = false) => SignIn(Client, name, expired);
+
+    public HttpClient CreateClient(string name) =>
+        SignIn(new HttpClient { BaseAddress = Client.BaseAddress }, name, expired: false);
+
+    private HttpClient SignIn(HttpClient client, string name, bool expired)
     {
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var digest = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         app.Configuration[$"Sessions:{digest}:Subject"] = $"demo:{name}";
         app.Configuration[$"Sessions:{digest}:ExpiresAt"] = DateTimeOffset.UtcNow.AddHours(expired ? -1 : 1).ToString("O");
-        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return Client;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
     }
 
     public async ValueTask DisposeAsync()

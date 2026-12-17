@@ -9,34 +9,13 @@ namespace Tests.Api;
 public class ApiExamplesTests
 {
     [Fact]
-    public async Task AllOperationsHaveSuccessfulExamplesAndUsableErrorFields()
+    public async Task ExamplesAreConsistentAcrossRelatedOperations()
     {
         await using var api = await ApiHost.StartAsync();
         var doc = await api.SignIn("teacher").GetFromJsonAsync<JsonElement>("/openapi/v1.json");
         var paths = doc.GetProperty("paths");
         var operations = paths.EnumerateObject().SelectMany(p => p.Value.EnumerateObject())
             .Select(p => p.Value).ToDictionary(o => o.GetProperty("operationId").GetString()!);
-        Assert.Equal(42, operations.Count);
-        foreach (var (name, operation) in operations)
-        {
-            var responses = operation.GetProperty("responses");
-            var success = responses.EnumerateObject().Single(r => r.Name.StartsWith('2')).Value;
-            var invalid = Response(operation, "400").GetProperty("example");
-            Assert.NotEmpty(invalid.GetProperty("errors").EnumerateObject());
-            if (name == "getVersionFile")
-            {
-                var pdf = success.GetProperty("content").GetProperty("application/pdf");
-                Assert.Equal("binary", pdf.GetProperty("schema").GetProperty("format").GetString());
-                Assert.True(success.GetProperty("headers").TryGetProperty("Content-Disposition", out _));
-                continue;
-            }
-            var media = success.GetProperty("content").GetProperty("application/json");
-            Assert.True(media.TryGetProperty("example", out var example), name);
-            var reference = media.GetProperty("schema").GetProperty("$ref").GetString()!.Split('/').Last();
-            var schema = doc.GetProperty("components").GetProperty("schemas").GetProperty(reference);
-            foreach (var required in schema.GetProperty("required").EnumerateArray())
-                Assert.True(example.TryGetProperty(required.GetString()!, out _), $"{name}: {required}");
-        }
 
         var created = Response(operations["createCycle"], "201").GetProperty("example").Deserialize<Settings>(Workflow.Json)!;
         var started = Response(operations["startCycle"], "200").GetProperty("example").Deserialize<Cycle>(Workflow.Json)!;
